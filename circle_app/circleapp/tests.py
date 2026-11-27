@@ -38,8 +38,21 @@ class LoggedInTests(TestCase):
         self.assertRedirects(response, '/', fetch_redirect_response=False)
 
 
+class HealthTests(TestCase):
+    def test_healthz(self):
+        response = self.client.get(reverse('healthz'))
+        self.assertEqual(response.content, b'ok')
+
+
 class ApiTests(TestCase):
+    def test_anonymous_is_rejected(self):
+        circle = Circle.objects.create()
+        self.assertEqual(self.client.get(reverse('api-circle-list')).status_code, 403)
+        self.assertEqual(self.client.delete(reverse('api-circle-detail', args=[circle.pk])).status_code, 403)
+        self.assertTrue(Circle.objects.filter(pk=circle.pk).exists())
+
     def test_circle_list_and_detail(self):
+        self.client.force_login(Member.objects.create(crew_name='smile'))
         circle = Circle().open()
         response = self.client.get(reverse('api-circle-list'))
         self.assertEqual(response.status_code, 200)

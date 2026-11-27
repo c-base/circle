@@ -166,3 +166,7 @@ com_crashlytics_export_strings.xml
 ### virtualenv / local data ###
 .venv/
 *.sq3
+
+### container ###
+.env
+staticfiles/

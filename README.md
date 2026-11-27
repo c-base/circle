@@ -144,3 +144,39 @@ the last check-out.
 
 Un-/Presence should also be transparently marked within the transcript protocol chronology - as in: between what two
 topics, did the change in attendance occur.
+
+## Running
+
+Configuration is read from environment variables; `.env.example` lists all of them.
+
+### Container
+
+The stack consists of the Django app (gunicorn) and PostgreSQL. TLS is expected to be terminated by a reverse proxy
+that forwards to `127.0.0.1:$APP_PORT` and sets the `X-Forwarded-Proto` header.
+
+    git submodule update --init
+    cp .env.example .env        # and fill in the values
+    docker compose up -d --build
+
+Database migrations are applied on every start of the app container. `GET /healthz` reports whether the app is up and
+reaches its database.
+
+For development with debug mode and auto-reload:
+
+    docker compose -f compose.yaml -f compose.dev.yaml up --build
+
+Backup and restore of the database:
+
+    docker compose exec -T db pg_dump -U circle circle > circle.sql
+    docker compose exec -T db psql -U circle circle < circle.sql
+
+### Without a container
+
+Needs [uv](https://docs.astral.sh/uv/). Without `DATABASE_URL` a local SQLite file is used.
+
+    git submodule update --init
+    uv sync
+    cd circle_app
+    DJANGO_DEBUG=1 uv run manage.py migrate
+    DJANGO_DEBUG=1 uv run manage.py test
+    DJANGO_DEBUG=1 uv run manage.py runserver

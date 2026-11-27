@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+**/__pycache__
+**/*.pyc
+**/*.sq3
+circle_app/staticfiles
+TODO.md
+compose*.yaml

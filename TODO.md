@@ -62,42 +62,49 @@ Django-APIs, die es nicht mehr gibt:
 
 ## 2. Konfiguration und Sicherheit
 
-- [ ] **`SECRET_KEY` steht im Repo** (öffentlich auf GitHub): neuen Key erzeugen, nur noch per Umgebungsvariable
-- [ ] **REST-API ist ohne Authentifizierung schreibbar**: es sind keine DRF-Permissions gesetzt, `PUT`/`DELETE` auf
-      `/api/v1/circles/` gehen anonym. `DEFAULT_PERMISSION_CLASSES` setzen
-- [ ] `/rpc/` gibt ebenfalls ohne Login Daten heraus (entfällt mit django-json-rpc)
+- [x] **`SECRET_KEY` steht im Repo**: kommt jetzt nur noch aus `DJANGO_SECRET_KEY`. Der alte Key bleibt in der
+      Git-Historie und darf nirgends mehr benutzt werden
+- [x] **REST-API ist ohne Authentifizierung schreibbar**: jetzt nur noch für eingeloggte Benutzer (mit Test)
+- [x] `/rpc/` gibt ebenfalls ohne Login Daten heraus (entfernt)
 - [ ] **Open Redirect** im Login/Logout über den `next`-Parameter; die eigenen Login-Views, `LoginForm` und
       `login.django` entfallen mit OAuth2 komplett (Logout per POST)
 - [ ] OAuth2-Login einbauen: Authorization-Code-Flow, Client-ID/-Secret und Endpunkte per Umgebungsvariable,
       Redirect-URI beim Provider eintragen, Gruppen-Claim auf die Rollen abbilden (siehe 6.)
-- [ ] Die gesamte LDAP-Konfiguration aus `settings.py` entfernen (lief unverschlüsselt über `ldap://`)
-- [ ] `DEBUG = True`, `ALLOWED_HOSTS = []`, `XFrameOptionsMiddleware` und `SecurityMiddleware` fehlen
-- [ ] Betrieb hinter dem Reverse-Proxy: `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS`, Secure-Cookies,
-      gunicorn `--forwarded-allow-ips`
-- [ ] Settings komplett aus Umgebungsvariablen lesen statt `settings_local.py`: `SECRET_KEY`, `DEBUG`,
-      `ALLOWED_HOSTS`, `DATABASE_URL`, OAuth2-Client, SMTP
+- [x] Die gesamte LDAP-Konfiguration aus `settings.py` entfernen (lief unverschlüsselt über `ldap://`)
+- [x] `DEBUG = True`, `ALLOWED_HOSTS = []`, `XFrameOptionsMiddleware` und `SecurityMiddleware` fehlen
+- [x] Betrieb hinter dem Reverse-Proxy: `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS`, Secure-Cookies,
+      gunicorn `FORWARDED_ALLOW_IPS`
+- [ ] HTTP->HTTPS-Weiterleitung und HSTS im Reverse-Proxy einrichten (die App macht beides bewusst nicht selbst)
+- [x] Settings aus Umgebungsvariablen statt `settings_local.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`,
+      `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`
+- [ ] Noch als Umgebungsvariablen offen: OIDC-Client, SMTP
 - [x] `DATABASES`, `TEMPLATE_DIRS`, `STATICFILES_DIRS` waren kaputt bzw. hart verdrahtet (mit Abschnitt 1 behoben;
-      Standard ist jetzt SQLite in `circle_app/circle.sq3`, PostgreSQL per `DATABASE_URL` folgt)
-- [ ] `TIME_ZONE = 'America/Chicago'` -> `Europe/Berlin`, `LANGUAGE_CODE` -> `de`
+      ohne `DATABASE_URL` wird SQLite in `circle_app/circle.sq3` benutzt)
+- [x] `TIME_ZONE = 'America/Chicago'` -> `Europe/Berlin`, `LANGUAGE_CODE` -> `de`
 - [ ] `check --deploy` in die CI
 
 ## 3. Container und Compose
 
-Auf diesem Rechner ist weder docker noch podman installiert; das muss zum Testen vorhanden sein.
+Erledigt im Branch `container-compose`, aber **ungetestet gebaut**: Auf diesem Rechner ist weder docker noch podman
+installiert. Lokal geprüft sind gunicorn im Produktionsmodus, WhiteNoise, Entrypoint, Healthcheck und die Existenz
+der Image-Tags; nicht geprüft sind der Image-Build und der Betrieb gegen PostgreSQL.
 
-- [ ] `Dockerfile`: `python:3.13-slim`, nicht als root laufen. Ohne python-ldap sind alle Abhängigkeiten als Wheel
-      verfügbar, ein Build-Stage mit Compiler ist nicht nötig
-- [ ] gunicorn als Applikationsserver; statische Dateien per WhiteNoise + `collectstatic` im Build
-      (`STATIC_ROOT` ist bisher leer, `static()` in `urls.py` entfällt)
-- [ ] Entrypoint: `migrate` vor dem Start; Healthcheck-Endpunkt
-- [ ] `compose.yaml` mit
-  - `app` (Django/gunicorn)
-  - `db` (PostgreSQL, Volume, Healthcheck, `depends_on: condition: service_healthy`)
-  - App-Port nur für den Reverse-Proxy veröffentlichen (an `127.0.0.1` oder das Proxy-Netz binden)
-- [ ] `.env.example` und `.dockerignore`
-- [ ] Der OAuth2-Provider muss aus dem Container erreichbar sein (Token- und Userinfo-Endpunkt)
-- [ ] Entwicklung ohne Provider: `compose.override.yaml` mit lokalem Login (ModelBackend + `createsuperuser`)
-- [ ] Datenbank-Backup regeln (Volume / `pg_dump`)
+- [ ] **Einmal `docker compose up --build` auf einem Rechner mit Docker laufen lassen**
+- [x] `Dockerfile`: `python:3.14-slim`, Abhängigkeiten per `uv sync --locked`, läuft nicht als root
+- [x] gunicorn als Applikationsserver; statische Dateien per WhiteNoise + `collectstatic` im Build
+- [x] Entrypoint: `migrate` vor dem Start; Healthcheck-Endpunkt `/healthz`
+- [x] `compose.yaml` mit `app` und `db` (PostgreSQL 17, Volume, Healthcheck); der App-Port ist nur an `127.0.0.1`
+      veröffentlicht
+- [x] `.env.example` und `.dockerignore`
+- [x] `compose.dev.yaml` für die Entwicklung (Debug, Auto-Reload, Quellcode eingehängt). Bewusst nicht
+      `compose.override.yaml`, weil das auch in Produktion automatisch geladen würde
+- [x] Datenbank-Backup: `pg_dump`-Befehle stehen in der README
+- [ ] Der Build braucht das Submodul `c-base-bootstrap` (`git submodule update --init`), sonst bricht er mit einer
+      Meldung ab. In der CI berücksichtigen
+- [ ] Der OIDC-Provider muss aus dem Container erreichbar sein (Token- und Userinfo-Endpunkt)
+- [ ] Lokaler Login für die Entwicklung ohne Provider: braucht zuerst ein funktionierendes `Member`-Modell
+      (Abschnitt 6, `createsuperuser`)
+- [ ] Backup automatisieren (Cron/Timer auf dem Host)
 
 ## 4. Front-end
 

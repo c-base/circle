@@ -1,0 +1,17 @@
+# Development additions: debug mode, auto-reload and the source tree mounted into the container.
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  app:
+    environment:
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: insecure-key-for-local-development-only
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:${APP_PORT:-8000}
+      DATABASE_URL: postgres://circle:${POSTGRES_PASSWORD:-circle}@db:5432/circle
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    volumes:
+      - ./circle_app:/app
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-circle}

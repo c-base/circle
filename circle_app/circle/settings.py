@@ -1,10 +1,27 @@
-# Django settings for circle project.
+"""Django settings for the circle project.
+
+Everything that differs between installations is read from environment
+variables, see .env.example for the complete list.
+"""
+import os
 from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Directory containing manage.py
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEBUG = True
+
+def env_bool(name, default=False):
+    return os.environ.get(name, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def env_list(name):
+    return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
+
+
+DEBUG = env_bool('DJANGO_DEBUG')
 
 ADMINS = (
     # ('Your Name', 'your_email@example.com'),
@@ -12,26 +29,37 @@ ADMINS = (
 
 MANAGERS = ADMINS
 
+# Without DATABASE_URL a local SQLite file is used (development only).
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'circle.sq3',
-    }
+    'default': dj_database_url.config(
+        default='sqlite:///{}'.format(BASE_DIR / 'circle.sq3'),
+        conn_max_age=60,
+    )
 }
 
 # Hosts/domain names that are valid for this site; required if DEBUG is False
 # See https://docs.djangoproject.com/en/5.2/ref/settings/#allowed-hosts
-ALLOWED_HOSTS = []
+# localhost is always allowed for the container healthcheck.
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS') + ['localhost', '127.0.0.1']
+
+# Origins (scheme://host) the app is reached at through the reverse proxy.
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
+# TLS is terminated by a reverse proxy in front of the app.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # Local time zone for this installation. Choices can be found here:
 # http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
 # although not all choices may be available on all operating systems.
 # In a Windows environment this must be set to your system time zone.
-TIME_ZONE = 'America/Chicago'
+TIME_ZONE = 'Europe/Berlin'
 
 # Language code for this installation. All choices can be found here:
 # http://www.i18nguy.com/unicode/language-identifiers.html
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'de'
 
 # If you set this to False, Django will make some optimizations so as not
 # to load the internationalization machinery.
@@ -53,7 +81,7 @@ MEDIA_URL = ''
 # Don't put anything in this directory yourself; store your static files
 # in apps' "static/" subdirectories and in STATICFILES_DIRS.
 # Example: "/var/www/example.com/static/"
-STATIC_ROOT = ''
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # URL prefix for static files.
 # Example: "http://example.com/static/", "http://static.example.com/"
@@ -72,8 +100,17 @@ STATICFILES_FINDERS = (
     # 'django.contrib.staticfiles.finders.DefaultStorageFinder',
 )
 
-# Make this unique, and don't share it with anybody.
-SECRET_KEY = '+6x40s^(7zq=-j@^8c*h$dlwwxyqk1l5^+4(9i-cw!=^mq(%wp'
+# Static files are served by WhiteNoise from STATIC_ROOT.
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('DJANGO_SECRET_KEY must be set (or DJANGO_DEBUG=1 for local development).')
+    SECRET_KEY = 'insecure-key-for-local-development-only'
 
 TEMPLATES = [
     {
@@ -91,13 +128,14 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE = (
+    'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
-    # Uncomment the next line for simple clickjacking protection:
-    # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
 )
 
 ROOT_URLCONF = 'circle.urls'
@@ -119,6 +157,12 @@ INSTALLED_APPS = (
 )
 
 AUTH_USER_MODEL = 'circle.Member'
+
+# The API is only for logged-in users.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+}
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Login: die LDAP-Anbindung wurde entfernt, OpenID Connect folgt (TODO.md, Abschnitt 2).
@@ -156,8 +200,3 @@ LOGGING = {
         },
     }
 }
-
-try:
-    from .settings_local import *  # noqa: F401,F403
-except ImportError:
-    pass

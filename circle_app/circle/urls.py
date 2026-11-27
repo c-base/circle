@@ -16,6 +16,7 @@ urlpatterns = [
     path('logout', views.auth_logout, name='auth_logout'),
 
     path('admin/', admin.site.urls),
+    path('healthz', views.healthz, name='healthz'),
 
     path('api/v1/circles/', views.circle_list, name='api-circle-list'),
     path('api/v1/circles/<int:pk>/', views.circle_detail, name='api-circle-detail'),

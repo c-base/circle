@@ -9,6 +9,10 @@ dependencies = [
     "djangorestframework>=3.18,<4",
     # Bleibt nur bis zur Umstellung auf Bootstrap 5 (TODO.md, Abschnitt 4).
     "django-bootstrap3>=26.3",
+    "dj-database-url>=2",
+    "gunicorn>=23",
+    "psycopg[binary]>=3.2",
+    "whitenoise>=6.8",
 ]
 
 [tool.uv]

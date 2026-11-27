@@ -2,6 +2,7 @@
 
 from .models import Circle, Topic, Voting, Poll, Member
 from django.utils import timezone
+from django.db import connection
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import login as login_auth
@@ -17,6 +18,13 @@ from rest_framework import viewsets
 
 from .forms import LoginForm
 from .serializers import CircleSerializer
+
+
+def healthz(request):
+    """Liveness probe for the container: the app runs and reaches its database."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT 1')
+    return HttpResponse('ok', content_type='text/plain')
 
 
 @login_required
