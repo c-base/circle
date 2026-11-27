@@ -8,7 +8,12 @@ class LoginForm(forms.Form):
     user_cache = None
 
     def clean(self):
-        self.user_cache = authenticate(username=self.cleaned_data['username'], password=self.cleaned_data['password'])
+        username = self.cleaned_data.get('username')
+        password = self.cleaned_data.get('password')
+        if not username or not password:
+            # The field errors already tell what is missing.
+            return self.cleaned_data
+        self.user_cache = authenticate(username=username, password=password)
         if self.user_cache is None:
             raise forms.ValidationError('No such username/password exists.')
         elif not self.user_cache.is_active:

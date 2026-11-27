@@ -103,8 +103,8 @@ der Image-Tags; nicht geprüft sind der Image-Build und der Betrieb gegen Postgr
 - [ ] Der Build braucht das Submodul `c-base-bootstrap` (`git submodule update --init`), sonst bricht er mit einer
       Meldung ab. In der CI berücksichtigen
 - [ ] Der OIDC-Provider muss aus dem Container erreichbar sein (Token- und Userinfo-Endpunkt)
-- [ ] Lokaler Login für die Entwicklung ohne Provider: braucht zuerst ein funktionierendes `Member`-Modell
-      (Abschnitt 6, `createsuperuser`)
+- [x] Lokaler Login für die Entwicklung ohne Provider: `manage.py createsuperuser`, dann Login mit crew-name und
+      Passwort (im Container: `docker compose exec app python manage.py createsuperuser`)
 - [ ] Backup automatisieren (Cron/Timer auf dem Host)
 
 ## 4. Front-end
@@ -192,6 +192,43 @@ Daraus folgen zwei Wege:
    Öffner ist Besitzer und kann das Pad öffentlich schalten, und die App kann den Text nicht selbst zurückholen
    (das Protokoll bliebe nur im HedgeDoc oder müsste von Hand übernommen werden).
 
+#### Zugriff im HedgeDoc beschränken
+
+Gilt für HedgeDoc 1.x. Die Optionen stehen als Umgebungsvariable (`CMD_...`) oder in `config.json` (Name in
+Klammern). Nach einer Änderung muss HedgeDoc neu gestartet werden.
+
+1. **Neue Notes nur mit Login lesbar machen:** `CMD_DEFAULT_PERMISSION=limited` (`defaultPermission`).
+   Die sechs Berechtigungen einer Note:
+
+   | Berechtigung | Gast liest | Eingeloggte lesen | Eingeloggte schreiben |
+   |---|---|---|---|
+   | `freely` | ja | ja | ja (Gäste auch) |
+   | `editable` (Standard ab Werk) | ja | ja | ja |
+   | `locked` | ja | ja | nur Besitzer |
+   | `limited` | **nein** | ja | ja |
+   | `protected` | **nein** | ja | nur Besitzer |
+   | `private` | **nein** | nur Besitzer | nur Besitzer |
+
+   Der Standard gilt nur für Notes, die ein eingeloggter Benutzer anlegt, und nur für neue: **bestehende Notes
+   bleiben, wie sie sind.**
+2. **Anonym angelegte Notes verhindern**, denn die sind immer `freely`, egal was der Standard ist:
+   - `CMD_REQUIRE_FREEURL_AUTHENTICATION=true` (`requireFreeURLAuthentication`): Notes unter einer frei gewählten
+     Adresse (FreeURL) darf nur anlegen, wer eingeloggt ist. Das schützt die Circle-Adressen.
+   - `CMD_ALLOW_ANONYMOUS=false` (`allowAnonymous`): Gäste dürfen gar keine Notes mehr anlegen. Strenger, betrifft
+     die ganze Instanz. `CMD_ALLOW_ANONYMOUS_EDITS` muss dabei `false` bleiben (Standard), sonst können Benutzer
+     einzelne Notes wieder auf `freely` stellen.
+3. **Einzelne Note umstellen** (z. B. alte Circle-Protokolle): als Besitzer die Note öffnen und oben rechts im
+   Editor die Berechtigung wählen. Das kann nur der Besitzer; eine API dafür gibt es nicht.
+4. **Service-Benutzer für die circle-app** (nur für Weg 1 unten): lokalen Login einschalten, Registrierung aus:
+   `CMD_EMAIL=true` (`email`), `CMD_ALLOW_EMAIL_REGISTER=false` (`allowEmailRegister`). Benutzer auf dem
+   HedgeDoc-Server anlegen mit `NODE_ENV=production bin/manage_users --add circle-app@c-base.org` (fragt nach dem
+   Passwort; genaue Optionen mit `bin/manage_users --help` prüfen, die habe ich nicht verifiziert). Auf der
+   Login-Seite erscheint dadurch zusätzlich ein E-Mail/Passwort-Formular.
+5. **Prüfen:** in einem privaten Browserfenster (nicht eingeloggt) eine Circle-Note, deren `/download` und deren
+   veröffentlichte Ansicht (`/s/...`) aufrufen: alle drei müssen "forbidden" liefern. Die Slide-Ansicht (`/p/...`)
+   ebenfalls testen, die habe ich im Quelltext nicht nachvollzogen. Außerdem nicht eingeloggt eine neue
+   Circle-Adresse aufrufen: es darf keine Note entstehen.
+
 Grenzen in beiden Fällen:
 
 - "Eingeloggt" heißt: jeder mit einem Konto am Provider, nicht nur Circle-Mitglieder oder Protokollanten.
@@ -205,38 +242,43 @@ Grenzen in beiden Fällen:
 
 ## 6. Fehler im vorhandenen Code
 
-Modelle (`circleapp/models.py`, `circle/models.py`):
+Erledigt im Branch `model-fixes`, mit Tests für jeden Punkt (29 Tests, auch gegen PostgreSQL 16 gelaufen).
 
-- [ ] `Member` hat kein `is_staff`/`is_superuser`/`PermissionsMixin` und keinen `UserManager`: Admin und
-      `createsuperuser` funktionieren nicht. Es ist auch kein Modell im Admin registriert (kein `admin.py`)
-- [ ] Die Rollen aus der README (member, circle-member, Vorstand) gibt es auf `Member` nicht; die alte
-      LDAP-Konfiguration wollte Felder `is_member`, `is_circle_member`, `is_board_member` setzen, die nie angelegt
-      wurden. Felder anlegen und bei jedem Login aus dem Gruppen-Claim des OAuth2-Providers aktualisieren
-- [ ] `Topic.create()` übergibt `applicant=`, das Feld heißt seit Migration 0013 `applicant_member`/`applicant_alien`;
-      das Pflichtfeld `email` wird nicht gesetzt
-- [ ] `TopicManager.over()` benutzt `topic.over`, die Property heißt `locked`
-- [ ] `Circle.close()` ruft kein `save()` auf
-- [ ] `Circle.name` wirft bei einem kommenden Circle eine Exception (`date` ist `None`)
-- [ ] `Voting.is_valid` benutzt `circle.attending_circle_members`, das gibt es nicht
-- [ ] `Voting.create()` lässt die Pflichtfelder `positive`/`negative`/`abstentions` leer
-- [ ] `Poll.outcome` ist ein `CharField` mit Integer-Choices; `related_name='polls'` auf einem `OneToOneField`
-- [ ] `Topic.uuid` als `UUIDField(default=uuid.uuid4)` statt `CharField`
-- [ ] Manager laden alle Zeilen und filtern in Python; durch QuerySet-Filter (`opened__isnull=...`) ersetzen
-- [ ] "Genau ein kommender Circle" und "höchstens ein offener Topic" sind nicht abgesichert (Constraint/Transaktion)
-- [ ] `check_in`/`check_out` sind `TimeField` ohne Datum
-- [ ] Die Projekt-Konfiguration `circle` ist gleichzeitig App mit Modellen (`Member`, `Alien`), daneben `circleapp`:
-      Benutzer-Modelle in eine eigene App verschieben
+Modelle:
+
+- [x] `Member` hat jetzt `PermissionsMixin`, `is_staff`, `is_active` und einen `MemberManager`: `createsuperuser`,
+      der Admin und der lokale Passwort-Login funktionieren. Alle Modelle sind im Admin registriert
+- [x] Rollen-Felder `is_member`, `is_circle_member`, `is_board_member` auf `Member` angelegt
+- [ ] Rollen bei jedem Login aus dem Gruppen-Claim des OIDC-Providers setzen (mit dem OIDC-Login, Abschnitt 2);
+      bis dahin im Admin pflegen
+- [x] `Topic.create()` nimmt Member oder Alien als Antragsteller und setzt `email`
+- [x] `TopicManager.over()` behoben
+- [x] `Circle.close()` speichert
+- [x] `Circle.name` ist bei einem kommenden Circle `None` statt einer Exception
+- [x] `Voting.is_valid` zählt gegen `Circle.attending_circle_members` (Teilnehmer mit `is_circle_member`, die nicht
+      ausgecheckt sind)
+- [x] `Voting`: Stimmenzahlen haben den Standardwert 0
+- [x] `Poll.outcome` ist ein `IntegerField` (leer, solange kein Ergebnis feststeht); `related_name='poll'`
+- [x] `Topic.uuid` ist ein `UUIDField` mit Standardwert
+- [x] Manager filtern in der Datenbank. Neu: `Circle.objects.collection_bin()` (legt den kommenden Circle bei Bedarf
+      an) und `Circle.objects.current()` (laufender, sonst kommender Circle)
+- [x] Datenbank-Constraints: genau ein kommender Circle, höchstens ein laufender Circle, höchstens ein offener
+      Topic, kein "geschlossen" ohne "geöffnet"
+- [x] Zustandswechsel werden geprüft und werfen `ValidationError`: nur ein kommender Circle lässt sich öffnen, nur
+      ein laufender schließen und nur ohne offenen Topic; Topics lassen sich nur während ihres laufenden Circles öffnen
+- [x] `check_in`/`check_out` sind `DateTimeField`
+- [x] `Member` und `Alien` liegen in der neuen App `members`; `circle` ist nur noch Projekt-Konfiguration
 
 Views, API, Templates:
 
-- [x] `home`, `begin_circle`, `end_circle`, `show_circle` rendern ohne Request-Kontext (mit Abschnitt 1 behoben)
-- [ ] `begin_circle`, `end_circle` sind leere Stubs
-- [ ] `CurrentCircleViewSet.get_object()` ruft `Circle.get_or_create_circle()` auf, das existiert nicht
-- [x] `services.js` rief eine falsche API-URL auf (Datei entfernt)
-- [x] `list_topics.django` benutzte Felder, die es nicht gibt (neu geschrieben)
-- [x] `list_circles.django` erzeugte kaputte Links (behoben; der kommende Circle erscheint nicht mehr im Archiv)
-- [ ] `get_userlist()` dekodiert bei jedem Seitenaufruf alle Sessions
-- [ ] Aufräumen: `snippet_list`, ungenutzte Importe, auskommentierter Code
+- [x] `home`, `show_circle` usw. rendern mit Request-Kontext
+- [x] Die leeren Stubs `begin_circle`/`end_circle` samt URLs entfernt; das Öffnen und Schließen kommt mit Abschnitt 7
+- [x] `/api/v1/circles/current/` funktioniert (liefert den laufenden, sonst den kommenden Circle; kein `DELETE` mehr)
+- [x] `services.js`, `list_topics.django`, `list_circles.django` (siehe Abschnitt 4)
+- [x] Login-Formular stürzte bei leerem Passwort mit einem Serverfehler ab (beim Testen gefunden)
+- [x] Aufräumen: `snippet_list`, ungenutzte Importe, auskommentierter Code
+- [ ] `get_userlist()` dekodiert bei jedem Seitenaufruf alle Sessions. Bewusst so gelassen: bei ein paar Dutzend
+      Benutzern unkritisch; die Alternative wäre ein `last_seen`-Feld mit Middleware
 
 ## 7. Funktionen aus der README, die noch fehlen
 

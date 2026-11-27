@@ -153,11 +153,11 @@ INSTALLED_APPS = (
     'django.contrib.admin',
     'django_bootstrap5',
     'rest_framework',
-    'circle',
+    'members',
     'circleapp',
 )
 
-AUTH_USER_MODEL = 'circle.Member'
+AUTH_USER_MODEL = 'members.Member'
 
 # The API is only for logged-in users.
 REST_FRAMEWORK = {

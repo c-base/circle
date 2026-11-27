@@ -5,8 +5,6 @@ from circleapp import views
 
 urlpatterns = [
     path('', views.home, name='home'),
-    path('circle/begin', views.begin_circle, name='begin_circle'),
-    path('circle/end', views.end_circle, name='end_circle'),
     path('circle/current', views.current_circle, name='current_circle'),
     path('circles', views.list_circles, name='list_circles'),
     re_path(r'^circle/(?P<circle_id>\d{4}-\d{2}-\d{2})$', views.show_circle, name='show_circle'),

@@ -180,3 +180,10 @@ Needs [uv](https://docs.astral.sh/uv/). Without `DATABASE_URL` a local SQLite fi
     DJANGO_DEBUG=1 uv run manage.py migrate
     DJANGO_DEBUG=1 uv run manage.py test
     DJANGO_DEBUG=1 uv run manage.py runserver
+
+### Logging in without the identity provider
+
+Create a local account with a password and log in with it. The account may also use the admin site at `/admin/`.
+
+    DJANGO_DEBUG=1 uv run manage.py createsuperuser
+    docker compose exec app python manage.py createsuperuser    # in the container
