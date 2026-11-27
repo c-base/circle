@@ -1,5 +1,10 @@
 {% extends "base.django" %}
 
 {% block content %}
-
-{% endblock content%}
+  <h1 class="h2">circle</h1>
+  <p>
+    <a class="btn btn-primary" href="{% url 'current_circle' %}">aktueller circle</a>
+    <a class="btn btn-secondary" href="{% url 'list_circles' %}">vergangene circle</a>
+    <a class="btn btn-secondary" href="{% url 'list_topics' %}">topic-archiv</a>
+  </p>
+{% endblock content %}

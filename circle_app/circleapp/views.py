@@ -29,7 +29,7 @@ def healthz(request):
 
 @login_required
 def home(request):
-    return render(request, 'home.django', {'userlist': get_userlist()})
+    return render(request, 'home.django', {})
 
 
 @login_required
@@ -42,25 +42,47 @@ def end_circle(request):
     return render(request, 'home.django', {})
 
 
+def render_circle(request, circle):
+    """Render the overview of one circle session (or of none, if circle is None)."""
+    context = {'circle': circle}
+    if circle is not None:
+        participants = list(circle.participants.select_related('member'))
+        context.update({
+            'moderators': [p.member for p in participants if p.role == 'mod'],
+            'writers': [p.member for p in participants if p.role == 'writer'],
+            'members': [p.member for p in participants if not p.role],
+            'guests': [guest.alien for guest in circle.guests.select_related('alien')],
+            'topics': circle.topics.select_related('applicant_member', 'applicant_alien'),
+        })
+    return render(request, 'circle_detail.django', context)
+
+
 @login_required
 def current_circle(request):
-    return render(request, 'current_circle.django', {})
+    """Show the ongoing circle session, or else the upcoming one that collects topics."""
+    return render_circle(request, Circle.objects.ongoing() or Circle.objects.upcoming())
 
 
 @login_required
 def show_circle(request, circle_id):
-    return render(request, 'home.django', {})
+    return render_circle(request, get_object_or_404(Circle, date=circle_id))
+
 
 @login_required
 def list_circles(request):
-    circles = Circle.objects.all().order_by('-date')
-    return render(request, 'list_circles.django', {'circles': circles, 'userlist': get_userlist()})
+    circles = Circle.objects.filter(date__isnull=False).order_by('-date')
+    return render(request, 'list_circles.django', {'circles': circles})
 
 
 @login_required
 def list_topics(request):
-    topics = Topic.objects.all()#.order_by('-circle_id')
-    return render(request, 'list_topics.django', {'topics': topics, 'userlist': get_userlist()})
+    query = request.GET.get('q', '').strip()
+    topics = Topic.objects.select_related('circle')
+    if query:
+        topics = topics.filter(headline__icontains=query)
+    # htmx only wants the table rows, a normal request the whole page.
+    template = 'topic_rows.django' if request.headers.get('HX-Request') else 'list_topics.django'
+    return render(request, template, {'topics': topics, 'query': query})
 
 def auth_login(request):
     redirect_to = request.GET.get('next', '') or '/'

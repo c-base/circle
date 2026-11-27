@@ -18,8 +18,8 @@ COPY circle_app/ ./
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # The c-base theme is a git submodule; fail early if it has not been checked out.
-RUN test -f static/c-base-bootstrap/css/cyborg.css \
-    || (echo "c-base-bootstrap missing: run 'git submodule update --init' before building" >&2; exit 1)
+RUN test -f static/c-base-bootstrap/js/bootstrap.bundle.min.js \
+    || (echo "c-base-bootstrap (Bootstrap 5) missing: run 'git submodule update --init' before building" >&2; exit 1)
 
 RUN DJANGO_SECRET_KEY=only-for-collectstatic python manage.py collectstatic --noinput
 

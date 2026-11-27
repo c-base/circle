@@ -1,17 +1,10 @@
-{% extends 'base.django' %}
+{% extends "base.django" %}
+{% load django_bootstrap5 %}
 
-{% load bootstrap3 %}
-
-{% block content %}
-
-<form action="{% url 'auth_login' %}?next={{ redirect_to|urlencode }}" method="post" class="formi col-md-3">
+{% block anonymous_content %}
+  <form action="{% url 'auth_login' %}?next={{ redirect_to|urlencode }}" method="post" class="col-md-4 col-lg-3">
     {% csrf_token %}
     {% bootstrap_form form %}
-    {% buttons %}
-        <button type="submit" class="btn btn-primary">
-            Login
-        </button>
-    {% endbuttons %}
-</form>
-
-{% endblock content %}
+    {% bootstrap_button button_type="submit" content="Login" %}
+  </form>
+{% endblock anonymous_content %}

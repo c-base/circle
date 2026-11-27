@@ -108,20 +108,24 @@ der Image-Tags; nicht geprüft sind der Image-Build und der Betrieb gegen Postgr
 
 ## 4. Front-end
 
-Der Stand ist ein Platzhalter: AngularJS 1.2.26 (seit Januar 2022 ohne Support), bower (tot), jQuery 1.7.2 von 2012
-(bekannte XSS-Lücken), `angular-django-rest-resource` (aufgegeben). An Logik existiert nur ein Hallo-Welt-Controller.
+Erledigt im Branch `frontend`. Die Oberfläche besteht jetzt aus Django-Templates mit Bootstrap 5 und htmx, ohne
+Build-Schritt. Geprüft mit Tests und Screenshots (Desktop und mobil); die Live-Suche per htmx ist nur serverseitig
+getestet, nicht im Browser durchgeklickt, weil es noch keinen Login gibt.
 
-- [ ] Empfehlung: AngularJS, bower und die eingecheckten `bower_components` ersatzlos entfernen und die Oberfläche mit
-      Django-Templates + HTMX bauen. Kein Build-Schritt, kein zweites Dependency-Ökosystem, und für die wenigen
-      Live-Elemente (Anwesenheit, aktueller Topic, Abstimmung) reicht das aus
-- [ ] Bootstrap 3 -> 5: das Submodul `c-base-bootstrap` hat upstream einen Branch `bootstrap5`; darauf umstellen.
-      Das Submodul ist lokal nicht initialisiert und zeigt auf einen alten Commit
-- [ ] jQuery entfällt mit Bootstrap 5
-- [ ] `base.django`: Punkt hinter `{% load bootstrap3 %}` landet vor `<html>`; `<style>` steht vor `<meta charset>`;
-      `../../assets/js/ie10-viewport-bug-workaround.js` und die `c-beam-touch-icon-*` existieren nicht;
-      `navbar.django` hat einen eigenen `<!DOCTYPE>`
-- [ ] Navigation verweist auf nicht existierende Seiten: `/profile`, `/doc`, `/topic/<id>`
-- [ ] `current_circle.django` ist ein statisches Mockup mit fest eingetragenen Namen
+- [x] AngularJS, bower, die eingecheckten `bower_components`, jQuery und `angular-django-rest-resource` entfernt
+- [x] htmx 2.0.11 liegt als einzelne Datei in `static/vendor/` (aus dem npm-Paket, Prüfsumme verifiziert)
+- [x] Bootstrap 3 -> 5: Submodul `c-base-bootstrap` zeigt auf den Branch `bootstrap5` (Commit `1cffb4d`),
+      `django-bootstrap3` -> `django-bootstrap5`
+- [x] `base.django` und `navbar.django` neu geschrieben; alle referenzierten Dateien existieren (Test dafür vorhanden)
+- [x] Tote Links entfernt: `/profile`, `/doc`, `/topic/<id>` und die vier Platzhalter in der Seitenleiste
+      (moderieren, protokollieren, circle starten/schliessen); sie kommen mit den Funktionen aus Abschnitt 7 zurück
+- [x] Mockup `current_circle.django` ersetzt durch `circle_detail.django` mit echten Daten: Status, Moderator,
+      Protokollanten, Member, Aliens, Topics. Dieselbe Ansicht zeigt auch vergangene Circle (`/circle/<datum>`)
+- [x] Suche im Topic-Archiv funktioniert (Headline, live per htmx, ohne JavaScript als normales Formular)
+- [x] Liste der angemeldeten Benutzer kommt über einen Context-Processor auf jede Seite
+- [ ] `c-base-bootstrap`: der Branch `bootstrap5` ist upstream noch nicht nach `master` gemergt
+- [ ] htmx-Updates von Hand (Datei in `static/vendor/` ersetzen, Dateiname in `base.django` anpassen)
+- [ ] Optional: die Amber-Farbvariante des Themes anbieten (`c-base-amber.css` + Umschalter)
 
 ## 5. Gemeinsames Protokollieren des laufenden Topics
 
@@ -194,13 +198,11 @@ Modelle (`circleapp/models.py`, `circle/models.py`):
 Views, API, Templates:
 
 - [x] `home`, `begin_circle`, `end_circle`, `show_circle` rendern ohne Request-Kontext (mit Abschnitt 1 behoben)
-- [ ] `begin_circle`, `end_circle`, `show_circle` sind leere Stubs
+- [ ] `begin_circle`, `end_circle` sind leere Stubs
 - [ ] `CurrentCircleViewSet.get_object()` ruft `Circle.get_or_create_circle()` auf, das existiert nicht
-- [ ] `services.js` ruft `/api/v1/circle/:key/ ` auf (Singular, Leerzeichen am Ende), die API liegt unter `/circles/`
-- [ ] `list_topics.django` benutzt `topic_id`, `subject`, `timestamp`, `category`; das Modell hat `headline`,
-      `created` und keine Kategorie
-- [ ] `list_circles.django` verlinkt `/circle/{{ circle.date }}`: das Datum wird lokalisiert ausgegeben und passt
-      nicht auf das URL-Muster; beim kommenden Circle steht dort `None`
+- [x] `services.js` rief eine falsche API-URL auf (Datei entfernt)
+- [x] `list_topics.django` benutzte Felder, die es nicht gibt (neu geschrieben)
+- [x] `list_circles.django` erzeugte kaputte Links (behoben; der kommende Circle erscheint nicht mehr im Archiv)
 - [ ] `get_userlist()` dekodiert bei jedem Seitenaufruf alle Sessions
 - [ ] Aufräumen: `snippet_list`, ungenutzte Importe, auskommentierter Code
 
@@ -215,7 +217,7 @@ Views, API, Templates:
 - [ ] Spätes Kommen / frühes Gehen, im Protokoll zwischen den Topics vermerkt
 - [ ] Abschlussphase: alles editierbar, Test-Mail an sich selbst; nach dem Schließen unveränderbar
 - [ ] Protokoll-Ausgabe als E-Mail-Text und Versand an die Mailingliste
-- [ ] Suche im Topic-Archiv; Topic-Relationen (Modell vorhanden) in der Oberfläche
+- [ ] Topic-Detailseite; Topic-Relationen (Modell vorhanden) in der Oberfläche
 
 ## 8. Projekt-Hygiene
 

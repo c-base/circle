@@ -1,0 +1,12 @@
+{% for topic in topics %}
+  <tr>
+    <td>{{ topic.headline }}</td>
+    <td>
+      {% if topic.circle.date %}<a href="{% url 'show_circle' topic.circle.name %}">{{ topic.circle.name }}</a>
+      {% else %}kommender circle{% endif %}
+    </td>
+    <td>{{ topic.created|date:"Y-m-d" }}</td>
+  </tr>
+{% empty %}
+  <tr><td colspan="3">{% if query %}keine topics gefunden.{% else %}es sind noch keine topics im archiv verfu:gbar.{% endif %}</td></tr>
+{% endfor %}
