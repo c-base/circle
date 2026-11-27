@@ -1,0 +1,12 @@
+{# Instructions every applicant gets to see. Adjust the text to the actual house rules. #}
+<div class="alert alert-info">
+  <p class="mb-1"><strong>so geht es mit deinem topic weiter:</strong></p>
+  <ul class="mb-0">
+    <li>dein vorschlag landet in der sammlung für den nächsten circle.</li>
+    <li>bei der eröffnung entscheiden die circle-member, ob das topic angenommen, abgelehnt oder vertagt wird.</li>
+    <li>komm zum circle und stell dein topic selbst vor; sonst wird es in der regel vertagt.</li>
+    <li>wenn du eine abstimmung willst, formuliere vorher einen konkreten antrag.</li>
+    <li>vorschläge nach der deadline werden als PAST-DEADLINE PROPOSAL markiert und normalerweise vertagt.</li>
+    <li>der circle wird protokolliert; das protokoll geht an die mailingliste.</li>
+  </ul>
+</div>

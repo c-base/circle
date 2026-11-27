@@ -10,6 +10,14 @@ services:
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?set DJANGO_ALLOWED_HOSTS in .env}
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?set DJANGO_CSRF_TRUSTED_ORIGINS in .env}
       DATABASE_URL: postgres://circle:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/circle
+      # Mail: without EMAIL_HOST all mails are only written to the log.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-25}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-0}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-circle@c-base.org}
+      CIRCLE_MAILING_LIST: ${CIRCLE_MAILING_LIST:-}
       # The published port is bound to the host's loopback interface, so every
       # request comes from the reverse proxy.
       FORWARDED_ALLOW_IPS: "*"

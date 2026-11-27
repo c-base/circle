@@ -1,0 +1,7 @@
+{% if circle.upcoming %}
+  <form method="post" action="{% url change_url attendance.pk 'remove' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-secondary">streichen</button></form>
+{% elif attendance.check_out %}
+  <form method="post" action="{% url change_url attendance.pk 'checkin' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-secondary">ist wieder da</button></form>
+{% else %}
+  <form method="post" action="{% url change_url attendance.pk 'checkout' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-secondary">geht</button></form>
+{% endif %}

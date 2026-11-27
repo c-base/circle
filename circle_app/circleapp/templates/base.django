@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static django_bootstrap5 %}<!DOCTYPE html>
 <html lang="de">
   <head>
     <meta charset="utf-8">
@@ -34,10 +34,12 @@
             </div>
           </div>
           <main class="col-sm-9 offset-sm-3 col-md-10 offset-md-2 main">
+            {% bootstrap_messages %}
             {% block content %}{% endblock %}
           </main>
         {% else %}
           <main class="col-12 main">
+            {% bootstrap_messages %}
             {% block anonymous_content %}{% endblock %}
           </main>
         {% endif %}

@@ -12,6 +12,7 @@ Note: There is always one upcoming circle session. When formally opening this
 """
 import uuid
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
@@ -30,16 +31,41 @@ POLL_OUTCOMES = (
     (1, 'Positive'),
     (2, 'Neutral'),
 )
+TOPIC_SELECTIONS = (
+    ('proposed', 'Proposed'),
+    ('accepted', 'Accepted'),
+    ('declined', 'Declined'),
+    ('postponed', 'Postponed'),
+)
 TOPIC_RELATIONS = (
-    (0, 'related to'),
-    (1, 'follow-up of'),
-    (2, 'blocked by'),
-    (3, 'overrules'),
+    (0, 'verwandt mit'),
+    (1, 'folge-topic von'),
+    (2, 'blockiert durch'),
+    (3, 'hebt auf'),
 )
 
 IS_UPCOMING = Q(opened__isnull=True)
 IS_ONGOING = Q(opened__isnull=False, closed__isnull=True)
 CLOSED_ONLY_AFTER_OPENED = Q(closed__isnull=True) | Q(opened__isnull=False)
+
+
+def present_at(queryset, when):
+    """Limit participants or guests to those who were present at the given time."""
+    return queryset.filter(
+        Q(check_in__isnull=True) | Q(check_in__lte=when),
+        Q(check_out__isnull=True) | Q(check_out__gt=when),
+    )
+
+
+class Category(models.Model):
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'categories'
+
+    name = models.CharField(max_length=64, unique=True)
+
+    def __str__(self):
+        return self.name
 
 
 class Circle(models.Model):
@@ -60,6 +86,14 @@ class Circle(models.Model):
     # A circle is formally opened and closed by timestamp.
     opened = models.DateTimeField(null=True, blank=True)
     closed = models.DateTimeField(null=True, blank=True)
+
+    # While a circle is upcoming, the circle-members may announce when it is
+    # planned to take place and until when topics should be proposed.
+    scheduled = models.DateField(null=True, blank=True)
+    proposal_deadline = models.DateTimeField(null=True, blank=True)
+
+    # When the protocol was sent to the mailing-list.
+    protocol_sent = models.DateTimeField(null=True, blank=True)
 
     objects = CircleManager()
 
@@ -90,17 +124,31 @@ class Circle(models.Model):
         return bool(self.opened and self.closed)
 
     @property
+    def deadline_passed(self):
+        """Is it too late to propose topics for this circle in time?"""
+        return bool(self.proposal_deadline and timezone.now() > self.proposal_deadline)
+
+    def circle_members_present_at(self, when):
+        """Participants that are circle-members and were present at the given time."""
+        return present_at(self.participants.filter(member__is_circle_member=True), when)
+
+    @property
     def attending_circle_members(self):
-        """Participants that are circle-members and have not checked out."""
-        return self.participants.filter(member__is_circle_member=True, check_out__isnull=True)
+        """Participants that are circle-members and are present right now."""
+        return self.circle_members_present_at(timezone.now())
 
     @transaction.atomic
     def open(self):
-        """Formally open the circle session."""
+        """Formally open the circle session.
+
+        Postponed topics are copied over into the new collection bin.
+        """
         if not self.upcoming:
-            raise ValidationError("Only an upcoming circle can be opened.")
+            raise ValidationError("nur ein kommender circle kann eröffnet werden.")
         if Circle.objects.ongoing():
-            raise ValidationError("There is already an ongoing circle.")
+            raise ValidationError("es läuft bereits ein circle.")
+        if self.topics.filter(selection='proposed').exists():
+            raise ValidationError("erst müssen alle topics angenommen, abgelehnt oder vertagt werden.")
 
         now = timezone.now()
         self.date = timezone.localdate(now)
@@ -108,16 +156,25 @@ class Circle(models.Model):
         self.save()
 
         # Create a new instance to serve as collection bin for topics.
-        Circle.objects.collection_bin()
+        collection_bin = Circle.objects.collection_bin()
+        for topic in self.topics.filter(selection='postponed'):
+            topic.copy_to(collection_bin)
 
         return self
 
+    @transaction.atomic
     def close(self):
-        """Formally close the circle session."""
+        """Formally close the circle session.
+
+        Accepted topics that have not been discussed are postponed.
+        """
         if not self.ongoing:
-            raise ValidationError("Only an ongoing circle can be closed.")
+            raise ValidationError("nur ein laufender circle kann geschlossen werden.")
         if self.topics.filter(IS_ONGOING).exists():
-            raise ValidationError("There is still a topic in discussion.")
+            raise ValidationError("es ist noch ein topic in diskussion.")
+
+        for topic in self.topics.filter(selection='accepted', opened__isnull=True):
+            topic.select('postponed')
 
         self.closed = timezone.now()
         self.save()
@@ -172,6 +229,21 @@ class Topic(models.Model):
     # ... and a headline.
     headline = models.CharField(max_length=128, db_index=True)
 
+    # The applicant may explain the topic and sort it into a category.
+    description = models.TextField(blank=True)
+    category = models.ForeignKey(Category, related_name='topics', null=True, blank=True, on_delete=models.SET_NULL)
+
+    # Proposals that came in after the deadline of their circle are marked.
+    past_deadline = models.BooleanField(default=False)
+
+    # The circle-members decide whether the topic is discussed.
+    selection = models.CharField(max_length=16, choices=TOPIC_SELECTIONS, default='proposed')
+
+    # The written transcript of the discussion. The version counter protects
+    # transcript writers from overwriting each other.
+    protocol = models.TextField(blank=True)
+    protocol_version = models.PositiveIntegerField(default=0)
+
     # The applicant must provide an e-mail address.
     email = models.EmailField()
 
@@ -197,7 +269,8 @@ class Topic(models.Model):
         :param headline:    str     - Subject of topic
         :param email:       str     - Contact address; defaults to the member's address
         """
-        topic = cls(circle=Circle.objects.collection_bin(), headline=headline)
+        circle = Circle.objects.collection_bin()
+        topic = cls(circle=circle, headline=headline, past_deadline=circle.deadline_passed)
         if isinstance(applicant, Member):
             topic.applicant_member = applicant
             topic.email = email or applicant.email
@@ -231,14 +304,78 @@ class Topic(models.Model):
         """Check if this topic has been closed."""
         return bool(self.opened and self.closed)
 
+    @property
+    def status(self):
+        """Where the topic is in its life-cycle, as shown to the users."""
+        if self.locked:
+            return 'abgeschlossen'
+        if self.ongoing:
+            return 'in diskussion'
+        return {'proposed': 'vorgeschlagen', 'accepted': 'angenommen', 'declined': 'abgelehnt',
+                'postponed': 'vertagt'}[self.selection]
+
+    @property
+    def kind(self):
+        """How the topic was (or is going to be) closed: 'voting', 'poll' or 'info'."""
+        if hasattr(self, 'voting'):
+            return 'voting'
+        if hasattr(self, 'poll'):
+            return 'poll'
+        return 'info'
+
+    @property
+    def editable(self):
+        """Transcript, voting and poll can be edited until the circle is formally closed."""
+        return bool(self.opened and self.circle.ongoing)
+
+    def copy_to(self, circle):
+        """Put an open copy of this topic into another circle and link it as follow-up."""
+        headline = self.headline
+        while circle.topics.filter(headline=headline).exists():
+            headline = "{} (vertagt)".format(headline[:118])
+        copy = Topic.objects.create(
+            circle=circle, headline=headline, description=self.description, category=self.category,
+            applicant_member=self.applicant_member, applicant_alien=self.applicant_alien, email=self.email,
+            sponsor=self.sponsor,
+        )
+        TopicRelation.objects.create(topic_from=copy, topic_to=self, relation=1)
+        return copy
+
+    @transaction.atomic
+    def select(self, selection):
+        """Accept, decline or postpone this topic (or take the decision back with 'proposed').
+
+        Before the circle is opened the decision can still be changed. Once the
+        circle is ongoing, a postponed topic is copied into the collection bin
+        right away, which is final.
+        """
+        if selection not in dict(TOPIC_SELECTIONS):
+            raise ValidationError("unbekannte auswahl.")
+        if self.opened:
+            raise ValidationError("das topic wurde bereits eröffnet.")
+        if self.circle.over:
+            raise ValidationError("der circle ist geschlossen.")
+        if self.circle.ongoing:
+            if self.selection != 'accepted' or selection not in ('declined', 'postponed'):
+                raise ValidationError("im laufenden circle können angenommene topics nur noch abgelehnt oder "
+                                      "vertagt werden.")
+            if selection == 'postponed':
+                self.copy_to(Circle.objects.collection_bin())
+
+        self.selection = selection
+        self.save()
+        return self
+
     def open_topic(self):
         """Formally open this topic."""
         if not self.upcoming:
-            raise ValidationError("Only an upcoming topic can be opened.")
+            raise ValidationError("nur ein noch nicht behandeltes topic kann eröffnet werden.")
         if not self.circle.ongoing:
-            raise ValidationError("Topics can only be opened during their circle session.")
+            raise ValidationError("topics können nur während ihres circles eröffnet werden.")
+        if self.selection != 'accepted':
+            raise ValidationError("nur angenommene topics können eröffnet werden.")
         if Topic.objects.ongoing():
-            raise ValidationError("There is already a topic in discussion.")
+            raise ValidationError("es ist bereits ein topic in diskussion.")
 
         self.opened = timezone.now()
         self.save()
@@ -247,7 +384,7 @@ class Topic(models.Model):
     def close_topic(self):
         """Formally close this topic."""
         if not self.ongoing:
-            raise ValidationError("Only a topic in discussion can be closed.")
+            raise ValidationError("nur ein topic in diskussion kann geschlossen werden.")
 
         self.closed = timezone.now()
         self.save()
@@ -268,8 +405,8 @@ class TopicRelation(models.Model):
     def clean(self):
         super().clean()
 
-        if self.topic_from == self.topic_to:
-            raise ValidationError("A topic is always related to itself!")
+        if self.topic_from_id and self.topic_from_id == self.topic_to_id:
+            raise ValidationError("ein topic hängt immer mit sich selbst zusammen.")
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -288,6 +425,9 @@ class Voting(models.Model):
     negative = models.PositiveIntegerField(default=0)
     abstentions = models.PositiveIntegerField(default=0)
 
+    # When the voting was held; decides which circle-members count as attending.
+    held = models.DateTimeField(default=timezone.now)
+
     def __str__(self):
         return self.proposal
 
@@ -300,10 +440,23 @@ class Voting(models.Model):
         )
 
     @property
+    def total_votes(self):
+        return self.positive + self.negative + self.abstentions
+
+    @property
+    def expected_votes(self):
+        """The number of circle-members that attended when the voting was held."""
+        return self.topic.circle.circle_members_present_at(self.held).count()
+
+    @property
     def is_valid(self):
         """Do the votes sum up to the number of attending circle-members?"""
-        total_votes = self.positive + self.negative + self.abstentions
-        return total_votes == self.topic.circle.attending_circle_members.count()
+        return self.total_votes == self.expected_votes
+
+    @property
+    def accepted(self):
+        """The proposal is accepted with more votes in favour than against."""
+        return self.positive > self.negative
 
 
 class Poll(models.Model):
@@ -326,3 +479,25 @@ class Poll(models.Model):
             topic=topic,
             proposal=proposal,
         )
+
+
+class Subscription(models.Model):
+    """A member who wants to be told about incoming topic proposals by e-mail."""
+    member = models.OneToOneField(Member, related_name='subscription', on_delete=models.CASCADE)
+    email = models.EmailField()
+
+    # Without any category the member is told about every proposal.
+    categories = models.ManyToManyField(Category, related_name='subscriptions', blank=True)
+
+    def __str__(self):
+        return self.email
+
+    def clean(self):
+        super().clean()
+        domain = '@' + settings.SUBSCRIPTION_EMAIL_DOMAIN
+        if self.email and not self.email.lower().endswith(domain):
+            raise ValidationError({'email': "es sind nur {}-adressen möglich.".format(domain)})
+
+    def wants(self, topic):
+        categories = list(self.categories.all())
+        return not categories or topic.category in categories

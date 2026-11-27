@@ -1,0 +1,18 @@
+{% extends "base.django" %}
+{% load django_bootstrap5 %}
+
+{% block content %}
+  <h1 class="h2">abo für neue topics</h1>
+  <p>
+    {% if subscribed %}du bekommst eine e-mail, sobald ein topic vorgeschlagen wird.
+    {% else %}lass dir eine e-mail schicken, sobald ein topic vorgeschlagen wird.{% endif %}
+  </p>
+  <form method="post" class="col-lg-6">
+    {% csrf_token %}
+    {% bootstrap_form form %}
+    <button type="submit" class="btn btn-primary">{% if subscribed %}speichern{% else %}abonnieren{% endif %}</button>
+    {% if subscribed %}
+      <button type="submit" name="unsubscribe" value="1" class="btn btn-secondary" formnovalidate>abo beenden</button>
+    {% endif %}
+  </form>
+{% endblock content %}

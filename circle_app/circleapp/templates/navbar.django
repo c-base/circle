@@ -11,6 +11,8 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'current_circle' %}">aktueller circle</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'list_circles' %}">vergangene circle</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'list_topics' %}">topic-archiv</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'propose_topic' %}">topic vorschlagen</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'subscription' %}">abo</a></li>
         {% endif %}
       </ul>
       <ul class="navbar-nav ms-auto">

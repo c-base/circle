@@ -3,7 +3,16 @@
 {% block content %}
   <h1 class="h2">circle</h1>
   <p>
-    <a class="btn btn-primary" href="{% url 'current_circle' %}">aktueller circle</a>
+    {% if circle.ongoing %}es läuft gerade ein circle.
+    {% elif circle.scheduled %}der nächste circle ist für den {{ circle.scheduled|date:"Y-m-d" }} geplant.
+    {% else %}für den nächsten circle werden topics gesammelt.{% endif %}
+    {% if circle.upcoming and circle.proposal_deadline %}
+      deadline für topics: {{ circle.proposal_deadline|date:"Y-m-d H:i" }}.
+    {% endif %}
+  </p>
+  <p>
+    <a class="btn btn-primary" href="{% url 'propose_topic' %}">topic vorschlagen</a>
+    <a class="btn btn-secondary" href="{% url 'current_circle' %}">aktueller circle</a>
     <a class="btn btn-secondary" href="{% url 'list_circles' %}">vergangene circle</a>
     <a class="btn btn-secondary" href="{% url 'list_topics' %}">topic-archiv</a>
   </p>

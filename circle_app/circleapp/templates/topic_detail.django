@@ -1,0 +1,108 @@
+{% extends "base.django" %}
+{% load django_bootstrap5 %}
+
+{% block content %}
+<div id="topic-live"{% if live %} hx-get="{{ request.path }}" hx-trigger="every 5s" hx-select="#topic-live" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  <h1 class="h2">
+    {{ topic.headline }}
+    <span class="badge fs-6 align-middle {% if topic.ongoing %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ topic.status }}</span>
+    {% if topic.past_deadline %}<span class="badge fs-6 align-middle text-bg-warning">PAST-DEADLINE PROPOSAL</span>{% endif %}
+  </h1>
+
+  <table class="table">
+    <tbody>
+      <tr><th scope="row">circle</th><td>{% if topic.circle.date %}<a href="{% url 'show_circle' topic.circle.name %}">{{ topic.circle.name }}</a>{% else %}<a href="{% url 'current_circle' %}">kommender circle</a>{% endif %}</td></tr>
+      <tr><th scope="row">eingereicht</th><td>{{ topic.created|date:"Y-m-d H:i" }} von {{ topic.applicant|default_if_none:"-" }}</td></tr>
+      <tr><th scope="row">kategorie</th><td>{{ topic.category|default_if_none:"-" }}</td></tr>
+      {% if topic.opened %}
+        <tr><th scope="row">behandelt</th><td>{{ topic.opened|date:"H:i" }} - {{ topic.closed|date:"H:i"|default:"…" }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+
+  {% if topic.description %}<p>{{ topic.description|linebreaksbr }}</p>{% endif %}
+
+  {% if can_manage and not topic.opened and not topic.circle.over %}
+    <p>{% include "topic_actions.django" with circle=topic.circle stay=True %}</p>
+  {% endif %}
+
+  {% if topic.opened %}
+    <h2 class="h3">protokoll</h2>
+    {% if can_manage and topic.editable %}
+      {% if protocol_draft is not None %}
+        <p><strong>aktuell gespeicherter stand:</strong></p>
+        <div class="terminal mb-3">{{ topic.protocol|linebreaksbr }}</div>
+      {% endif %}
+      <form method="post" action="{% url 'save_protocol' topic.uuid %}" class="mb-4">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ topic.protocol_version }}">
+        <textarea name="protocol" rows="12" class="form-control mb-2" aria-label="protokoll">{% if protocol_draft is not None %}{{ protocol_draft }}{% else %}{{ topic.protocol }}{% endif %}</textarea>
+        <button type="submit" class="btn btn-primary">protokoll speichern</button>
+      </form>
+    {% elif topic.protocol %}
+      <div class="terminal mb-4">{{ topic.protocol|linebreaksbr }}</div>
+    {% else %}
+      <p>noch kein protokoll.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if topic.kind == 'voting' %}
+    <h2 class="h3">abstimmung</h2>
+    <p>
+      antrag: {{ topic.voting.proposal }}<br>
+      pro {{ topic.voting.positive }} / contra {{ topic.voting.negative }} / enthaltung {{ topic.voting.abstentions }}:
+      <strong>{% if topic.voting.accepted %}angenommen{% else %}abgelehnt{% endif %}</strong>
+    </p>
+    {% if voting_deviation %}<div class="alert alert-warning">ACHTUNG: {{ voting_deviation }}. das steht so auch im protokoll.</div>{% endif %}
+  {% elif topic.kind == 'poll' %}
+    <h2 class="h3">meinungsbild</h2>
+    <p>{{ topic.poll.proposal }}: <strong>{% if topic.poll.outcome == 1 %}positiv{% elif topic.poll.outcome == 0 %}negativ{% else %}neutral{% endif %}</strong></p>
+  {% endif %}
+
+  {% if can_manage and topic.editable %}
+    <div class="row g-4 mb-4">
+      {% if voting_form %}
+        <form method="post" action="{% url 'save_voting' topic.uuid %}" class="col-lg-6">
+          {% csrf_token %}
+          <h3 class="h4">{% if topic.kind == 'voting' %}abstimmung korrigieren{% else %}abstimmung{% endif %}</h3>
+          {% bootstrap_form voting_form %}
+          <button type="submit" class="btn btn-primary">{% if topic.ongoing %}abstimmung speichern und topic schliessen{% else %}speichern{% endif %}</button>
+        </form>
+      {% endif %}
+      {% if poll_form %}
+        <form method="post" action="{% url 'save_poll' topic.uuid %}" class="col-lg-6">
+          {% csrf_token %}
+          <h3 class="h4">{% if topic.kind == 'poll' %}meinungsbild korrigieren{% else %}meinungsbild{% endif %}</h3>
+          {% bootstrap_form poll_form %}
+          <button type="submit" class="btn btn-primary">{% if topic.ongoing %}meinungsbild speichern und topic schliessen{% else %}speichern{% endif %}</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if topic.ongoing %}
+      <form method="post" action="{% url 'close_topic' topic.uuid %}" class="mb-4">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">ohne abstimmung schliessen (info-topic)</button>
+      </form>
+    {% endif %}
+  {% endif %}
+
+  {% if relations_from or relations_to or relation_form %}
+    <h2 class="h3">verknüpfte topics</h2>
+    <ul>
+      {% for relation in relations_from %}
+        <li>{{ relation.get_relation_display }}: <a href="{% url 'show_topic' relation.topic_to.uuid %}">{{ relation.topic_to.headline }}</a> ({{ relation.topic_to.circle.name|default:"kommender circle" }})</li>
+      {% endfor %}
+      {% for relation in relations_to %}
+        <li><a href="{% url 'show_topic' relation.topic_from.uuid %}">{{ relation.topic_from.headline }}</a> ({{ relation.topic_from.circle.name|default:"kommender circle" }}): {{ relation.get_relation_display }} dieses topic</li>
+      {% endfor %}
+    </ul>
+    {% if relation_form %}
+      <form method="post" action="{% url 'relate_topic' topic.uuid %}" class="row row-cols-lg-auto g-2 align-items-end">
+        {% csrf_token %}
+        {% bootstrap_form relation_form layout="inline" wrapper_class="col-12" %}
+        <div class="col-12"><button type="submit" class="btn btn-secondary">verknüpfen</button></div>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock content %}

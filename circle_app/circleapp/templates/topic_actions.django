@@ -1,0 +1,16 @@
+{# Buttons to decide about a topic and to open it. Needs: topic, circle, ongoing_topic; optional: stay #}
+<form method="post" class="d-inline-flex gap-1 flex-wrap justify-content-end">
+  {% csrf_token %}
+  {% if stay %}<input type="hidden" name="stay" value="1">{% endif %}
+  {% if circle.upcoming %}
+    <button type="submit" formaction="{% url 'select_topic' topic.uuid %}" name="selection" value="accepted" class="btn btn-sm {% if topic.selection == 'accepted' %}btn-success{% else %}btn-secondary{% endif %}">annehmen</button>
+    <button type="submit" formaction="{% url 'select_topic' topic.uuid %}" name="selection" value="declined" class="btn btn-sm {% if topic.selection == 'declined' %}btn-danger{% else %}btn-secondary{% endif %}">ablehnen</button>
+    <button type="submit" formaction="{% url 'select_topic' topic.uuid %}" name="selection" value="postponed" class="btn btn-sm {% if topic.selection == 'postponed' %}btn-warning{% else %}btn-secondary{% endif %}">vertagen</button>
+  {% elif circle.ongoing and topic.selection == 'accepted' and topic.upcoming %}
+    {% if not ongoing_topic %}
+      <button type="submit" formaction="{% url 'open_topic' topic.uuid %}" class="btn btn-sm btn-primary">eröffnen</button>
+    {% endif %}
+    <button type="submit" formaction="{% url 'select_topic' topic.uuid %}" name="selection" value="postponed" class="btn btn-sm btn-secondary">vertagen</button>
+    <button type="submit" formaction="{% url 'select_topic' topic.uuid %}" name="selection" value="declined" class="btn btn-sm btn-secondary">ablehnen</button>
+  {% endif %}
+</form>

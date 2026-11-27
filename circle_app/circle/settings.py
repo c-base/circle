@@ -170,6 +170,22 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTHENTICATION_BACKENDS = (
     'django.contrib.auth.backends.ModelBackend',
 )
+# Mail: without EMAIL_HOST all mails are only written to the log.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+if EMAIL_HOST:
+    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '25'))
+    EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+    EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS')
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'circle@c-base.org')
+
+# Where the protocol of a closed circle is sent to.
+CIRCLE_MAILING_LIST = os.environ.get('CIRCLE_MAILING_LIST', '')
+# Only addresses of this domain may subscribe to incoming topic proposals.
+SUBSCRIPTION_EMAIL_DOMAIN = 'c-base.org'
+
 LOGIN_URL = "/login"
 LOGOUT_URL = "/logout"
 

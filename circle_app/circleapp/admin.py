@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Circle, Guest, Participant, Poll, Topic, TopicRelation, Voting
+from .models import Category, Circle, Guest, Participant, Poll, Subscription, Topic, TopicRelation, Voting
 
 
 class ParticipantInline(admin.TabularInline):
@@ -22,9 +22,9 @@ class CircleAdmin(admin.ModelAdmin):
 @admin.register(Topic)
 class TopicAdmin(admin.ModelAdmin):
     list_display = ('headline', 'circle', 'applicant', 'created', 'opened', 'closed')
-    list_filter = ('circle',)
+    list_filter = ('selection', 'category')
     search_fields = ('headline',)
     readonly_fields = ('uuid',)
 
 
-admin.site.register([TopicRelation, Voting, Poll])
+admin.site.register([Category, TopicRelation, Voting, Poll, Subscription])

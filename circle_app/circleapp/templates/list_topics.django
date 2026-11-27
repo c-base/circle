@@ -10,7 +10,7 @@
            hx-target="#topic-rows" hx-push-url="true">
   </form>
   <table class="table table-striped table-hover">
-    <thead id="tablehead"><tr><th>topic</th><th>circle</th><th>eingereicht</th></tr></thead>
+    <thead id="tablehead"><tr><th>topic</th><th>circle</th><th>kategorie</th><th>status</th></tr></thead>
     <tbody id="topic-rows">
       {% include "topic_rows.django" %}
     </tbody>

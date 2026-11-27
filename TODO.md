@@ -78,7 +78,8 @@ Django-APIs, die es nicht mehr gibt:
 - [ ] HTTP->HTTPS-Weiterleitung und HSTS im Reverse-Proxy einrichten (die App macht beides bewusst nicht selbst)
 - [x] Settings aus Umgebungsvariablen statt `settings_local.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`,
       `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`
-- [ ] Noch als Umgebungsvariablen offen: OIDC-Client, SMTP
+- [x] SMTP und Mailingliste als Umgebungsvariablen (`EMAIL_*`, `DEFAULT_FROM_EMAIL`, `CIRCLE_MAILING_LIST`)
+- [ ] Noch als Umgebungsvariablen offen: OIDC-Client
 - [x] `DATABASES`, `TEMPLATE_DIRS`, `STATICFILES_DIRS` waren kaputt bzw. hart verdrahtet (mit Abschnitt 1 behoben;
       ohne `DATABASE_URL` wird SQLite in `circle_app/circle.sq3` benutzt)
 - [x] `TIME_ZONE = 'America/Chicago'` -> `Europe/Berlin`, `LANGUAGE_CODE` -> `de`
@@ -282,16 +283,52 @@ Views, API, Templates:
 
 ## 7. Funktionen aus der README, die noch fehlen
 
-- [ ] Topic-Vorschlag (für alle, auch ohne Login), mit Hinweistext und Deadline/"PAST-DEADLINE"-Markierung
-- [ ] Kategorien für Topics; Abo eingehender Vorschläge per @c-base.org-Adresse, filterbar nach Kategorie
-- [ ] Circle eröffnen: Anwesenheitsliste, Moderator und Protokollanten wählen, Topics annehmen/ablehnen/vertagen
-      (Vertagen = Kopie in den Sammel-Circle)
-- [ ] Topic-Ablauf: öffnen, Protokoll (siehe 5.), schließen als Info-Topic / Abstimmung / Meinungsbild
-- [ ] Abstimmung mit Plausibilitätsprüfung gegen die anwesenden Circle-Mitglieder; Abweichungen sichtbar markieren
-- [ ] Spätes Kommen / frühes Gehen, im Protokoll zwischen den Topics vermerkt
-- [ ] Abschlussphase: alles editierbar, Test-Mail an sich selbst; nach dem Schließen unveränderbar
-- [ ] Protokoll-Ausgabe als E-Mail-Text und Versand an die Mailingliste
-- [ ] Topic-Detailseite; Topic-Relationen (Modell vorhanden) in der Oberfläche
+Erledigt im Branch `circle-workflow`: der komplette Ablauf eines Circles von der Sammlung bis zum versendeten
+Protokoll. 40 Tests, darunter ein kompletter Circle über die Oberfläche; auch gegen PostgreSQL gelaufen.
+
+- [x] Topic-Vorschlag (vorerst nur mit Login), mit Hinweistext und Deadline/"PAST-DEADLINE PROPOSAL"-Markierung
+- [x] Kategorien für Topics (Pflege im Admin); Abo eingehender Vorschläge per @c-base.org-Adresse, filterbar nach
+      Kategorie
+- [x] Planung des kommenden Circles: geplantes Datum und Deadline für Topics
+- [x] Circle eröffnen: Anwesenheitsliste (Member und Aliens), Moderator und Protokollanten, Topics
+      annehmen/ablehnen/vertagen. Vertagte Topics werden als verknüpfte Kopie in den nächsten Sammel-Circle gelegt
+- [x] Topic-Ablauf: eröffnen, Protokoll, schließen als Info-Topic / Abstimmung / Meinungsbild (Abstimmung und
+      Meinungsbild schließen das Topic automatisch)
+- [x] Abstimmung mit Plausibilitätsprüfung gegen die Circle-Mitglieder, die zum Zeitpunkt der Abstimmung anwesend
+      waren; Abweichungen stehen sichtbar auf der Seite und im Protokoll
+- [x] Spätes Kommen / frühes Gehen, im Protokoll zwischen den Topics vermerkt
+- [x] Abschlussphase: Protokoll, Abstimmung und Meinungsbild bleiben korrigierbar, Test-Mail an sich selbst; nach dem
+      Schließen des Circles lässt sich über die Oberfläche nichts mehr ändern
+- [x] Protokoll-Ausgabe als E-Mail-Text (`/circle/<datum>/protocol`) und Versand an die Mailingliste
+- [x] Abweichungen von den Regeln werden gesammelt ausgewiesen: kein Moderator/Protokollant, behandeltes
+      Past-Deadline-Topic, Stimmenzahl passt nicht
+- [x] Topic-Detailseite; Topic-Relationen anlegen und in beide Richtungen anzeigen
+- [x] Zuschauer bekommen die Seite des laufenden Circles und des laufenden Topics alle 5 Sekunden aktualisiert (htmx)
+- [x] Die REST-API ist nur noch lesend; alle Änderungen laufen über die Ansichten mit ihren Regeln
+
+Festlegungen, die ich getroffen habe und die ihr prüfen solltet:
+
+- [ ] **Wer darf den Circle leiten?** Circle-Mitglieder (`is_circle_member`), Superuser sowie Moderator und
+      Protokollanten des jeweiligen Circles. Alle anderen eingeloggten Member dürfen vorschlagen und zusehen
+- [ ] **Wann gilt ein Antrag als angenommen?** Mehr Pro- als Contra-Stimmen (`Voting.accepted`). Falls der Circle
+      andere Mehrheiten kennt, dort anpassen
+- [ ] **Hinweistext für Antragsteller** (`templates/proposal_hint.django`) ist von mir formuliert; die echte
+      Regelung zu Video-/Audio-Aufzeichnungen fehlt darin noch
+- [ ] Auf die Anwesenheitsliste können nur Member, die es in der App schon gibt (einmal eingeloggt oder im Admin
+      angelegt). Aliens werden mit Namen direkt eingetragen
+- [ ] Vor der Eröffnung muss über jedes Topic entschieden sein. Angenommene Topics, die beim Schließen nicht behandelt
+      wurden, werden automatisch vertagt
+- [ ] Der Admin (`/admin/`) kann auch geschlossene Circle ändern; "unveränderbar" gilt für die normale Oberfläche
+
+Noch offen:
+
+- [ ] Topic-Vorschlag ohne Login (bewusst zurückgestellt)
+- [ ] Protokoll-Editor: zurzeit ein Textfeld pro Topic. Gleichzeitiges Speichern wird erkannt und nichts
+      überschrieben, aber zusammenführen muss man von Hand. Die Entscheidung aus Abschnitt 5 (Einträge in der App
+      oder HedgeDoc) ersetzt dieses Textfeld bzw. füllt `Topic.protocol`
+- [ ] Zeitstempel (Beginn/Ende von Circle und Topics) lassen sich nur im Admin korrigieren
+- [ ] Mailversand ist nur mit dem Test-Backend geprüft, nicht gegen einen echten SMTP-Server
+- [ ] Die Live-Aktualisierung per htmx ist nicht im Browser durchgeklickt (kein Browser mit Login verfügbar)
 
 ## 8. Projekt-Hygiene
 
