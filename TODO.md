@@ -13,10 +13,11 @@ Entschieden (2026-11-27):
 - Es gibt keine produktiven Daten: Migrationen werden gelöscht und neu erzeugt.
 - Login über OpenID Connect am c-base-eigenen Provider statt direktem LDAP.
 - TLS terminiert ein vorhandener Reverse-Proxy; im Stack läuft keiner.
-- Protokoll als Liste von Einträgen in der App (Abschnitt 5, Variante A); kein HedgeDoc.
+- Kein eigenes HedgeDoc im Stack.
 
 Noch offen:
 
+- [ ] Protokoll: Einträge in der App (Abschnitt 5, Variante A) oder bestehende HedgeDoc-Instanz (Variante C)?
 - [ ] Der Provider ist der c-base-eigene und spricht OpenID Connect. Offen: Liefert er die Gruppen (crew, circle,
       vorstand) als Claim im ID-Token oder Userinfo, und unter welchem Namen? Ohne Gruppen-Claim müssten die Rollen
       in der App gepflegt werden.
@@ -136,7 +137,7 @@ In jedem Fall:
 - [ ] `ETHERPAD_BASE_URL` (hart in `models.py`) und `Topic.etherpad_link` entfernen
 - [ ] README: "should behave like an etherpad text-area" aktualisieren
 
-### Variante A (entschieden): Protokoll als Liste von Einträgen in der App
+### Variante A: Protokoll als Liste von Einträgen in der App
 
 Das Protokoll eines Topics ist kein einzelner Text, sondern eine geordnete Liste kurzer Einträge (Absatz,
 Wortmeldung, Beschluss). Jeder Protokollant hängt Einträge an oder bearbeitet einen einzelnen Eintrag; alle anderen
@@ -161,15 +162,46 @@ Yjs mit CodeMirror im Browser, synchronisiert über WebSockets (Django Channels 
 wie ein Pad, kostet aber ASGI-Server, WebSocket-Weiterleitung im Reverse-Proxy, ein JavaScript-Bundle und die
 Persistenz des CRDT-Zustands. Das ist nicht leichtgewichtig und nur sinnvoll, wenn Variante A im Alltag nicht reicht.
 
-### Variante C (verworfen): bestehende HedgeDoc-Instanz
+### Variante C (wieder offen): bestehende HedgeDoc-Instanz
 
-- Pad pro Topic anlegen: HedgeDoc 1.x kann Notizen mit Alias über `POST /new/<alias>` anlegen (braucht
-      `CMD_ALLOW_FREEURL=true` auf der Instanz), der Body ist das Markdown (Vorlage mit Headline, Antragsteller)
-- Beim Schließen des Topics das Markdown per `GET /<note>/download` in die Datenbank kopieren
-- Berechtigungen der Pads klären; für eine Einbettung per iframe die CSP der Instanz anpassen
+Stand 2026-11-27: FreeURL ist auf der Instanz aktiv, Login läuft über denselben OIDC-Provider. Anforderung: Pads
+dürfen ohne Login nicht lesbar sein. Das geht mit HedgeDoc 1.x (geprüft an Doku und Quelltext, nicht an der
+c-base-Instanz):
 
-Kein Entwicklungsaufwand für den Editor, dafür hängt die App an Konfiguration und Verfügbarkeit einer fremden
-Instanz, und das Protokoll ist ein unstrukturierter Text.
+- Die Note-Berechtigung `limited` bedeutet: lesen und schreiben nur für eingeloggte Benutzer, Gäste bekommen
+  "forbidden". Das gilt auch für `/download` und die veröffentlichte Ansicht `/s/...`; die Slide-Ansicht `/p/...`
+  habe ich nicht verifiziert.
+- Die Berechtigung lässt sich beim Anlegen per API **nicht** mitgeben. Eine Note mit Besitzer bekommt
+  `CMD_DEFAULT_PERMISSION` der Instanz (Standard `editable` = für alle lesbar), eine anonym angelegte immer `freely`.
+  Ändern kann sie danach nur der Besitzer, im Editor.
+- HedgeDoc 1.x hat keine API-Tokens. Als Benutzer handeln kann ein Skript nur mit Session-Cookie; das bekommt es
+  über den lokalen E-Mail/Passwort-Login (`POST /login`), nicht über OIDC.
+
+Daraus folgen zwei Wege:
+
+1. **Die App legt die Pads an** (mit Vorlage, und holt den Text beim Schließen zurück). Braucht auf der Instanz:
+   - [ ] `CMD_DEFAULT_PERMISSION=limited`. Das wirkt instanzweit: alle neuen Notes aller Benutzer sind dann
+         standardmäßig nur noch mit Login lesbar (jeder kann seine eigenen weiterhin umstellen)
+   - [ ] lokalen Login aktivieren (`CMD_EMAIL=true`, `CMD_ALLOW_EMAIL_REGISTER=false`) und einen Service-Benutzer
+         mit `bin/manage_users` anlegen; Zugangsdaten als Umgebungsvariablen in die App
+   - [ ] `CMD_REQUIRE_FREEURL_AUTHENTICATION=true`, damit niemand anonym Notes unter den Circle-Aliasen anlegt
+   - Vorteil: Besitzer ist der Service-Benutzer, also kann niemand sonst ein Pad öffentlich schalten oder löschen
+2. **Die App verlinkt nur** auf `https://<hedgedoc>/circle-topic-<uuid>`; der erste eingeloggte Benutzer, der den
+   Link öffnet, legt die Note an. Braucht ebenfalls `CMD_DEFAULT_PERMISSION=limited` und
+   `CMD_REQUIRE_FREEURL_AUTHENTICATION=true`, aber keinen Service-Benutzer. Nachteile: keine Vorlage, der erste
+   Öffner ist Besitzer und kann das Pad öffentlich schalten, und die App kann den Text nicht selbst zurückholen
+   (das Protokoll bliebe nur im HedgeDoc oder müsste von Hand übernommen werden).
+
+Grenzen in beiden Fällen:
+
+- "Eingeloggt" heißt: jeder mit einem Konto am Provider, nicht nur Circle-Mitglieder oder Protokollanten.
+  Feinere Rechte pro Note kennt HedgeDoc 1.x nicht.
+- Das Protokoll ist ein unstrukturierter Text; Anwesenheitswechsel und Abstimmungen stehen nur darin, wenn sie
+  jemand hineinschreibt.
+
+- [ ] Auf der Instanz nachsehen: aktueller Wert von `CMD_DEFAULT_PERMISSION`, `CMD_ALLOW_ANONYMOUS`,
+      `CMD_REQUIRE_FREEURL_AUTHENTICATION`, und ob eine instanzweite Änderung des Standards vertretbar ist
+- [ ] Entscheidung Variante A oder C
 
 ## 6. Fehler im vorhandenen Code
 
