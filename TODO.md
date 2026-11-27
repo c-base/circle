@@ -94,7 +94,7 @@ der Image-Tags; nicht geprüft sind der Image-Build und der Betrieb gegen Postgr
 - [x] `Dockerfile`: `python:3.14-slim`, Abhängigkeiten per `uv sync --locked`, läuft nicht als root
 - [x] gunicorn als Applikationsserver; statische Dateien per WhiteNoise + `collectstatic` im Build
 - [x] Entrypoint: `migrate` vor dem Start; Healthcheck-Endpunkt `/healthz`
-- [x] `compose.yaml` mit `app` und `db` (PostgreSQL 17, Volume, Healthcheck); der App-Port ist nur an `127.0.0.1`
+- [x] `compose.yaml` mit `app` und `db` (PostgreSQL 18, Volume, Healthcheck); der App-Port ist nur an `127.0.0.1`
       veröffentlicht
 - [x] `.env.example` und `.dockerignore`
 - [x] `compose.dev.yaml` für die Entwicklung (Debug, Auto-Reload, Quellcode eingehängt). Bewusst nicht

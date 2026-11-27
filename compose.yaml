@@ -26,14 +26,15 @@ services:
       start_period: 30s
 
   db:
-    image: postgres:17
+    image: postgres:18
     restart: unless-stopped
     environment:
       POSTGRES_DB: circle
       POSTGRES_USER: circle
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # Since PostgreSQL 18 the image keeps its data in /var/lib/postgresql/<major>/docker.
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U circle -d circle"]
       interval: 5s
