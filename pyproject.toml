@@ -14,5 +14,21 @@ dependencies = [
     "whitenoise>=6.8",
 ]
 
+[dependency-groups]
+dev = [
+    "ruff>=0.17",
+]
+
 [tool.uv]
 package = false
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["circle_app/*/migrations", "circle_app/static"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import order, likely bugs
+select = ["E", "W", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["circle", "circleapp", "members"]

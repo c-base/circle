@@ -89,7 +89,8 @@ def render_protocol(circle):
 
         kind = {'voting': 'abstimmung', 'poll': 'meinungsbild', 'info': 'info-topic'}[topic.kind]
         lines.append("{}. {} ({})".format(number, topic.headline, kind))
-        details = "   {} - {}, eingereicht von {}".format(clock(topic.opened), clock(topic.closed), topic.applicant or '-')
+        details = "   {} - {}, eingereicht von {}".format(
+            clock(topic.opened), clock(topic.closed), topic.applicant or '-')
         if topic.category:
             details += ", kategorie {}".format(topic.category)
         lines.append(details)

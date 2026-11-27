@@ -83,7 +83,8 @@ Django-APIs, die es nicht mehr gibt:
 - [x] `DATABASES`, `TEMPLATE_DIRS`, `STATICFILES_DIRS` waren kaputt bzw. hart verdrahtet (mit Abschnitt 1 behoben;
       ohne `DATABASE_URL` wird SQLite in `circle_app/circle.sq3` benutzt)
 - [x] `TIME_ZONE = 'America/Chicago'` -> `Europe/Berlin`, `LANGUAGE_CODE` -> `de`
-- [ ] `check --deploy` in die CI
+- [x] `check --deploy` läuft in der CI; die beiden Warnungen zu HSTS und HTTPS-Weiterleitung sind bewusst
+      stummgeschaltet, weil das der Reverse-Proxy übernimmt
 
 ## 3. Container und Compose
 
@@ -332,8 +333,20 @@ Noch offen:
 
 ## 8. Projekt-Hygiene
 
-- [ ] Tests (es gibt keine): mindestens für die Phasen-Logik von Circle und Topic
-- [ ] CI: ruff, Tests, Image-Build
-- [ ] README um Setup/Betrieb ergänzen; die Notizen für Front-end-Entwickler im Modul-Docstring dorthin
-- [ ] Lizenz fehlt
-- [ ] Dependency-Updates automatisieren (Renovate/Dependabot), damit es nicht wieder zwölf Jahre werden
+Erledigt im Branch `project-hygiene`. Die CI-Befehle sind lokal gelaufen (ruff, Tests, Migrations-Prüfung,
+`check --deploy`); der Workflow selbst und Dependabot laufen erst nach einem Push auf GitHub.
+
+- [x] Tests: 40 Stück für die Phasen-Logik, die Abläufe über die Oberfläche, Protokoll, Rechte und API
+- [x] CI (`.github/workflows/ci.yml`): ruff, Tests gegen PostgreSQL 18, Migrations-Prüfung, `check --deploy`,
+      Image-Build (inklusive Submodul)
+- [x] ruff als Linter eingerichtet (`pyproject.toml`), Code ist sauber
+- [x] README: Abschnitte "Running" und "Development"; die Notizen für Front-end-Entwickler aus dem Modul-Docstring
+      stehen jetzt dort
+- [x] Dependabot (`.github/dependabot.yml`): Python-Pakete, Images in Dockerfile und Compose, GitHub Actions und
+      das Theme-Submodul, wöchentlich
+- [ ] **Nach dem ersten Push prüfen:** läuft der Workflow durch (insbesondere der Image-Build, der hier nie
+      gebaut werden konnte), und öffnet Dependabot Pull Requests?
+- [ ] **Lizenz fehlt.** Das muss c-base entscheiden; ohne Lizenzdatei darf den Code formal niemand weiterverwenden
+- [ ] Django-Versionen: `pyproject.toml` erlaubt nur 5.2.x (LTS, Support bis April 2028). Den Sprung auf die
+      nächste LTS (6.2) muss jemand bewusst machen; Dependabot schlägt ihn als eigenen Pull Request vor
+- [ ] htmx ist eine eingecheckte Datei und wird von Dependabot nicht erfasst

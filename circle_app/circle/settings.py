@@ -45,7 +45,9 @@ ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS') + ['localhost', '127.0.0.1']
 # Origins (scheme://host) the app is reached at through the reverse proxy.
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
-# TLS is terminated by a reverse proxy in front of the app.
+# TLS is terminated by a reverse proxy in front of the app. Redirecting to
+# HTTPS and HSTS are its job, so `check --deploy` need not ask for them.
+SILENCED_SYSTEM_CHECKS = ['security.W004', 'security.W008']
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True

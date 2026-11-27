@@ -1,14 +1,6 @@
-"""Dear Front-End Developer
+"""All models directly regarding the circle-session, such as Circle, Topic, Voting, etc.
 
-In this module you'll find all models directly regarding the
-circle-session, such as Circle, Topic, Voting, etc.
-
-Also take a look at circleapp.managers for convenience access methods to circle
-instances.
-
-Note: There is always one upcoming circle session. When formally opening this
-      session a new instance will be created on-the-fly to serve as a
-      collection bin for new and postponed topics.
+The README section "Development" explains how they play together.
 """
 import uuid
 

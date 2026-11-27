@@ -181,6 +181,37 @@ Needs [uv](https://docs.astral.sh/uv/). Without `DATABASE_URL` a local SQLite fi
     DJANGO_DEBUG=1 uv run manage.py test
     DJANGO_DEBUG=1 uv run manage.py runserver
 
+## Development
+
+The code lives in `circle_app/`:
+
+* `circle/` – project configuration: settings (all from environment variables) and URLs.
+* `members/` – who takes part: `Member` (can log in, has the roles circle-member and board-member) and `Alien`.
+* `circleapp/` – everything about the circle session:
+    * `models.py` – `Circle`, `Topic`, `Participant`, `Guest`, `Voting`, `Poll`, `TopicRelation`, `Category`,
+      `Subscription`. The life-cycle rules of this document are methods here (`Circle.open()`, `Circle.close()`,
+      `Topic.select()`, `Topic.open_topic()`, `Topic.close_topic()`); they raise `ValidationError` when a rule would
+      be broken, and the database enforces the most important ones as constraints.
+    * `managers.py` – convenience access: `Circle.objects.current()`, `.ongoing()`, `.upcoming()`,
+      `.collection_bin()`, `.over()`; `Topic.objects.ongoing()`, `.upcoming(circle)`, `.over(circle)`.
+    * `views.py` – pages and actions. Every change is a POST to a view wrapped in `@action`.
+    * `protocol.py` – the protocol as e-mail text; `notifications.py` – outgoing mail.
+    * `templates/` – Django templates with Bootstrap 5 (`static/c-base-bootstrap`, a git submodule) and
+      [htmx](https://htmx.org) (`static/vendor/`). There is no JavaScript build step.
+
+There is always exactly one upcoming circle: the collection bin for new and postponed topics. Formally opening it
+creates the next one.
+
+Checks that also run in CI (`.github/workflows/ci.yml`):
+
+    uv run ruff check .
+    cd circle_app
+    DJANGO_DEBUG=1 uv run manage.py test
+    DJANGO_DEBUG=1 uv run manage.py makemigrations --check --dry-run
+
+Dependabot (`.github/dependabot.yml`) proposes updates for Python packages, container images, GitHub Actions and the
+theme submodule every week. htmx is a single vendored file and has to be replaced by hand.
+
 ### Logging in without the identity provider
 
 Create a local account with a password and log in with it. The account may also use the admin site at `/admin/`.

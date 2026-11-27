@@ -1,6 +1,5 @@
 """Tests for the life-cycle rules of circles and topics, and smoke tests for pages and API."""
 import re
-
 from datetime import timedelta
 
 from django.contrib.staticfiles import finders
@@ -324,7 +323,8 @@ class SelectionTests(TestCase):
     def test_voting_counts_who_attended_when_it_was_held(self):
         circle = Circle.objects.collection_bin().open()
         now = timezone.now()
-        present = Participant.objects.create(circle=circle, member=Member.objects.create_user('a', is_circle_member=True))
+        present = Participant.objects.create(circle=circle,
+                                             member=Member.objects.create_user('a', is_circle_member=True))
         Participant.objects.create(circle=circle, member=Member.objects.create_user('b', is_circle_member=True),
                                    check_in=now + timedelta(minutes=30))
         voting = Voting.objects.create(topic=add_topic(circle, 'x'), proposal='p', positive=1, held=now)
