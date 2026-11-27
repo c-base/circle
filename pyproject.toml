@@ -1,0 +1,15 @@
+[project]
+name = "circle"
+version = "0.1.0"
+description = "circle management and standardized protocol generation app"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "djangorestframework>=3.18,<4",
+    # Bleibt nur bis zur Umstellung auf Bootstrap 5 (TODO.md, Abschnitt 4).
+    "django-bootstrap3>=26.3",
+]
+
+[tool.uv]
+package = false

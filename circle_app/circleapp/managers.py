@@ -7,7 +7,7 @@ class CircleManager(models.Manager):
 
         :returns: object    - First instance of upcoming circle sessions.
         """
-        for circle in self.get_query_set():
+        for circle in self.get_queryset():
             if circle.upcoming:
                 return circle
 
@@ -16,13 +16,13 @@ class CircleManager(models.Manager):
 
         :returns: object    - First instance of ongoing circle sessions.
         """
-        for circle in self.get_query_set():
+        for circle in self.get_queryset():
             if circle.ongoing:
                 return circle
 
     def over(self):
         """Return a list of all past circle sessions."""
-        return [circle for circle in self.get_query_set() if circle.over]
+        return [circle for circle in self.get_queryset() if circle.over]
 
 
 class TopicManager(models.Manager):
@@ -33,7 +33,7 @@ class TopicManager(models.Manager):
         :returns: list          - List of upcoming topics.
         """
         if circle is None:
-            return [topic for topic in self.get_query_set() if topic.upcoming]
+            return [topic for topic in self.get_queryset() if topic.upcoming]
         else:
             return [topic for topic in self.upcoming(circle=None) if topic.circle == circle]
 
@@ -42,13 +42,13 @@ class TopicManager(models.Manager):
 
         :returns: object    - First instance of ongoing topics.
         """
-        for topic in self.get_query_set():
+        for topic in self.get_queryset():
             if topic.ongoing:
                 return topic
 
     def over(self, circle=None):
         """Return a list of all past topics."""
         if circle is None:
-            return [topic for topic in self.get_query_set() if topic.over]
+            return [topic for topic in self.get_queryset() if topic.over]
         else:
             return [topic for topic in self.over(circle=None) if topic.circle == circle]

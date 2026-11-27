@@ -1,9 +1,10 @@
 # Django settings for circle project.
-from django_auth_ldap.config import LDAPSearch, GroupOfNamesType
-import ldap
+from pathlib import Path
+
+# Directory containing manage.py
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEBUG = True
-TEMPLATE_DEBUG = DEBUG
 
 ADMINS = (
     # ('Your Name', 'your_email@example.com'),
@@ -13,17 +14,13 @@ MANAGERS = ADMINS
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends',
-        'NAME': 'circle.sq3',
-        'USER': '',
-        'PASSWORD': '',
-        'HOST': '',
-        'PORT': '',
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'circle.sq3',
     }
 }
 
 # Hosts/domain names that are valid for this site; required if DEBUG is False
-# See https://docs.djangoproject.com/en/1.5/ref/settings/#allowed-hosts
+# See https://docs.djangoproject.com/en/5.2/ref/settings/#allowed-hosts
 ALLOWED_HOSTS = []
 
 # Local time zone for this installation. Choices can be found here:
@@ -36,15 +33,9 @@ TIME_ZONE = 'America/Chicago'
 # http://www.i18nguy.com/unicode/language-identifiers.html
 LANGUAGE_CODE = 'en-us'
 
-SITE_ID = 1
-
 # If you set this to False, Django will make some optimizations so as not
 # to load the internationalization machinery.
 USE_I18N = True
-
-# If you set this to False, Django will not format dates, numbers and
-# calendars according to the current locale.
-USE_L10N = True
 
 # If you set this to False, Django will not use timezone-aware datetimes.
 USE_TZ = True
@@ -69,13 +60,9 @@ STATIC_ROOT = ''
 STATIC_URL = '/static/'
 
 # Additional locations of static files
-STATICFILES_DIRS = (
-    # Put strings here, like "/home/html/static" or "C:/www/django/static".
-    # Always use forward slashes, even on Windows.
-    # Don't forget to use absolute paths, not relative paths.
-    # os.path.join(BASE_DIR, "static"),
-    '',
-)
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
 
 # List of finder classes that know how to find static files in
 # various locations.
@@ -88,14 +75,22 @@ STATICFILES_FINDERS = (
 # Make this unique, and don't share it with anybody.
 SECRET_KEY = '+6x40s^(7zq=-j@^8c*h$dlwwxyqk1l5^+4(9i-cw!=^mq(%wp'
 
-# List of callables that know how to import templates from various sources.
-TEMPLATE_LOADERS = (
-    'django.template.loaders.filesystem.Loader',
-    'django.template.loaders.app_directories.Loader',
-    # 'django.template.loaders.eggs.Loader',
-)
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
 
-MIDDLEWARE_CLASSES = (
+MIDDLEWARE = (
     'django.middleware.common.CommonMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -110,53 +105,24 @@ ROOT_URLCONF = 'circle.urls'
 # Python dotted path to the WSGI application used by Django's runserver.
 WSGI_APPLICATION = 'circle.wsgi.application'
 
-TEMPLATE_DIRS = (
-    # Put strings here, like "/home/html/django_templates" or "C:/www/django/templates".
-    # Always use forward slashes, even on Windows.
-    # Don't forget to use absolute paths, not relative paths.
-    '/home/smile/circle/circleapp/templates',
-)
-
 INSTALLED_APPS = (
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
-    'django.contrib.sites',
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.admin',
     'bootstrap3',
-    'south',
     'rest_framework',
     'circle',
     'circleapp',
 )
 
 AUTH_USER_MODEL = 'circle.Member'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-AUTH_LDAP_SERVER_URI = "ldap://lea.cbrp3.c-base.org"
-AUTH_LDAP_USER_DN_TEMPLATE = "uid=%(user)s,ou=crew,dc=c-base,dc=org"
-AUTH_LDAP_START_TLS = False
-AUTH_LDAP_BIND_AS_AUTHENTICATING_USER = False
-
-AUTH_LDAP_CACHE_GROUPS = True
-AUTH_LDAP_GROUP_CACHE_TIMEOUT = 300
-AUTH_LDAP_MIRROR_GROUPS = True
-AUTH_LDAP_GROUP_SEARCH = LDAPSearch(
-    "dc=c-base,dc=org",
-    ldap.SCOPE_SUBTREE,
-    "(objectClass=groupOfNames)",
-)
-AUTH_LDAP_REQUIRE_GROUP = "cn=crew,ou=groups,dc=c-base,dc=org"
-AUTH_LDAP_GROUP_TYPE = GroupOfNamesType(name_attr="cn")
-AUTH_LDAP_USER_FLAGS_BY_GROUP = {
-    "is_member": "cn=crew,ou=groups,dc=c-base,dc=org",
-    "is_circle_member": "cn=circle,ou=groups,dc=c-base,dc=org",
-    "is_board_member": "cn=vorstand,ou=groups,dc=c-base,dc=org",
-}
-
+# Login: die LDAP-Anbindung wurde entfernt, OpenID Connect folgt (TODO.md, Abschnitt 2).
 AUTHENTICATION_BACKENDS = (
-    'django_auth_ldap.backend.LDAPBackend',
     'django.contrib.auth.backends.ModelBackend',
 )
 LOGIN_URL = "/login"
@@ -192,6 +158,6 @@ LOGGING = {
 }
 
 try:
-    from settings_local import *
+    from .settings_local import *  # noqa: F401,F403
 except ImportError:
-    print "WARNING: No settings_local.py found!"
+    pass

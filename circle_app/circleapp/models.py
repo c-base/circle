@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.core.exceptions import ValidationError
 from circle.models import Member, Alien
 import uuid
-from managers import CircleManager, TopicManager
+from .managers import CircleManager, TopicManager
 
 ETHERPAD_BASE_URL = "https://pad.c-base.org/p/circle"
 CIRCLE_ROLES = (
@@ -94,8 +94,8 @@ class Circle(models.Model):
 
 
 class Participant(models.Model):
-    circle = models.ForeignKey(Circle, related_name='participants')
-    member = models.ForeignKey(Member, related_name='participations')
+    circle = models.ForeignKey(Circle, related_name='participants', on_delete=models.CASCADE)
+    member = models.ForeignKey(Member, related_name='participations', on_delete=models.PROTECT)
     check_in = models.TimeField(null=True, blank=True)
     check_out = models.TimeField(null=True, blank=True)
 
@@ -107,8 +107,8 @@ class Participant(models.Model):
 
 
 class Guest(models.Model):
-    circle = models.ForeignKey(Circle, related_name='guests')
-    alien = models.ForeignKey(Alien, related_name='participations')
+    circle = models.ForeignKey(Circle, related_name='guests', on_delete=models.CASCADE)
+    alien = models.ForeignKey(Alien, related_name='participations', on_delete=models.PROTECT)
     check_in = models.TimeField(null=True, blank=True)
     check_out = models.TimeField(null=True, blank=True)
 
@@ -122,11 +122,13 @@ class Topic(models.Model):
         ordering = ['-created', 'headline']
 
     # A topic is linked to a circle...
-    circle = models.ForeignKey(Circle, related_name='topics')
+    circle = models.ForeignKey(Circle, related_name='topics', on_delete=models.CASCADE)
 
     # ... an applicant...
-    applicant_member = models.ForeignKey(Member, related_name='topic_applications', null=True, blank=True)
-    applicant_alien = models.ForeignKey(Alien, related_name='topic_applications', null=True, blank=True)
+    applicant_member = models.ForeignKey(Member, related_name='topic_applications', null=True, blank=True,
+                                         on_delete=models.SET_NULL)
+    applicant_alien = models.ForeignKey(Alien, related_name='topic_applications', null=True, blank=True,
+                                        on_delete=models.SET_NULL)
 
     # ... a creation timestamp...
     created = models.DateTimeField(auto_now_add=True)
@@ -138,7 +140,8 @@ class Topic(models.Model):
     email = models.EmailField()
 
     # Some topics have a god-father member which we'll call the sponsor.
-    sponsor = models.ForeignKey(Member, related_name='topic_sponsorships', null=True, blank=True)
+    sponsor = models.ForeignKey(Member, related_name='topic_sponsorships', null=True, blank=True,
+                                on_delete=models.SET_NULL)
 
     # A topic is formally opened and closed.
     opened = models.DateTimeField(null=True, blank=True)
@@ -211,8 +214,8 @@ class TopicRelation(models.Model):
     class Meta:
         unique_together = ['topic_from', 'topic_to', 'relation']
 
-    topic_from = models.ForeignKey(Topic, related_name='relation_from')
-    topic_to = models.ForeignKey(Topic, related_name='relation_to')
+    topic_from = models.ForeignKey(Topic, related_name='relation_from', on_delete=models.CASCADE)
+    topic_to = models.ForeignKey(Topic, related_name='relation_to', on_delete=models.CASCADE)
     relation = models.IntegerField(choices=TOPIC_RELATIONS, null=True, blank=True)
 
     def __repr__(self):
@@ -233,7 +236,7 @@ class TopicRelation(models.Model):
 
 class Voting(models.Model):
     # A voting is always connected to one and only one topic...
-    topic = models.OneToOneField(Topic, related_name='voting')
+    topic = models.OneToOneField(Topic, related_name='voting', on_delete=models.CASCADE)
 
     # ... has a formal proposal...
     proposal = models.CharField(max_length=1024, db_index=True)
@@ -264,7 +267,7 @@ class Voting(models.Model):
 
 class Poll(models.Model):
     # A poll is always connected to one and only one topic...
-    topic = models.OneToOneField(Topic, related_name='polls')
+    topic = models.OneToOneField(Topic, related_name='polls', on_delete=models.CASCADE)
 
     # ... has a formal proposal...
     proposal = models.CharField(max_length=1024, db_index=True)

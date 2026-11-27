@@ -1,8 +1,6 @@
 from django import forms
 from django.contrib.auth import authenticate
 
-from django.utils.translation import ugettext_lazy as _
-
 
 class LoginForm(forms.Form):
     username = forms.CharField(max_length=255)
